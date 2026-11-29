@@ -1,0 +1,14 @@
+# Environment variables & secrets
+.env
+*.env
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# SQLite database files
+*.db
+*.sqlite
+*.sqlite3

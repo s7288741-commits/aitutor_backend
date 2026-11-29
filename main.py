@@ -1,0 +1,175 @@
+"""FastAPI backend for "A Tutor for Every Learner".
+
+Exposes 4 clean endpoints for the frontend:
+- GET  /quiz/{topic}/{stage}
+- POST /hint
+- POST /submit
+- GET  /progress/{student_id}
+"""
+
+import json
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Optional
+
+import uvicorn
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from database import get_progress, init_db, log_hint, save_score
+from tutor import get_tutor_hint
+
+QUIZZES_PATH = Path(__file__).parent / "quizzes.json"
+
+with QUIZZES_PATH.open("r", encoding="utf-8") as f:
+    QUIZZES: dict = json.load(f)
+
+TOPIC_ALIASES = {
+    "basic maths functions": "Basic Maths Functions",
+    "basic-maths-functions": "Basic Maths Functions",
+    "basic maths": "Basic Maths Functions",
+    "maths": "Basic Maths Functions",
+    "basic python": "Basic Python",
+    "basic-python": "Basic Python",
+    "python": "Basic Python",
+}
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Initialize SQLite tables when the server starts."""
+    init_db()
+    yield
+
+
+app = FastAPI(title="A Tutor for Every Learner", lifespan=lifespan)
+
+# Allow any frontend origin during the hackathon.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class HintRequest(BaseModel):
+    student_id: str
+    topic: str
+    question: str
+    wrong_answer: str
+    language: str = "English"
+    correct_answer: Optional[str] = None
+
+
+class SubmitRequest(BaseModel):
+    student_id: str
+    topic: str
+    stage: str
+    score: Optional[int] = None
+    answers: Optional[dict[str, str]] = None
+
+
+def _resolve_topic(topic: str) -> str:
+    key = topic.strip().lower()
+    if key in TOPIC_ALIASES:
+        return TOPIC_ALIASES[key]
+    for canonical in QUIZZES:
+        if canonical.lower() == key:
+            return canonical
+    available = ", ".join(QUIZZES.keys())
+    raise HTTPException(status_code=404, detail=f"Unknown topic '{topic}'. Choose from: {available}")
+
+
+def _resolve_stage(stage: str) -> str:
+    cleaned = stage.strip().lower()
+    if cleaned not in {"before", "after"}:
+        raise HTTPException(status_code=400, detail="Stage must be 'before' or 'after'.")
+    return cleaned
+
+
+def _find_correct_answer(topic: str, question: str) -> Optional[str]:
+    """Look up the secret answer from quizzes.json if the question matches."""
+    for stage in ("before", "after"):
+        for item in QUIZZES[topic][stage]:
+            if item["question"].strip().lower() == question.strip().lower():
+                return item["correct_answer"]
+    return None
+
+
+@app.get("/")
+def health_check():
+    """Simple check to confirm the server is running."""
+    return {"status": "ok", "topics": list(QUIZZES.keys())}
+
+
+@app.get("/quiz/{topic}/{stage}")
+def get_quiz(topic: str, stage: str):
+    """Return the 3 Before or After quiz questions for the chosen topic."""
+    resolved_topic = _resolve_topic(topic)
+    resolved_stage = _resolve_stage(stage)
+    return {
+        "topic": resolved_topic,
+        "stage": resolved_stage,
+        "questions": QUIZZES[resolved_topic][resolved_stage],
+    }
+
+
+@app.post("/hint")
+def request_hint(payload: HintRequest):
+    """Ask the AI tutor for a hint and increment the student's hint count."""
+    resolved_topic = _resolve_topic(payload.topic)
+    secret_answer = payload.correct_answer or _find_correct_answer(resolved_topic, payload.question)
+
+    tutor_reply = get_tutor_hint(
+        topic=resolved_topic,
+        question=payload.question,
+        wrong_answer=payload.wrong_answer,
+        language=payload.language,
+        correct_answer=secret_answer,
+    )
+    hints_used = log_hint(
+        student_id=payload.student_id,
+        topic=resolved_topic,
+        weak_concept=tutor_reply.get("weak_concept"),
+    )
+    return {**tutor_reply, "topic": resolved_topic, "hints_used": hints_used}
+
+
+@app.post("/submit")
+def submit_quiz(payload: SubmitRequest):
+    """Save a student's Before or After quiz score (accepts raw score or answers map)."""
+    resolved_topic = _resolve_topic(payload.topic)
+    resolved_stage = _resolve_stage(payload.stage)
+
+    if payload.score is not None:
+        final_score = payload.score
+    elif payload.answers is not None:
+        questions = QUIZZES[resolved_topic][resolved_stage]
+        final_score = sum(
+            1
+            for q in questions
+            if payload.answers.get(q["id"], "").strip() == q["correct_answer"]
+        )
+    else:
+        raise HTTPException(status_code=400, detail="Provide either 'score' or 'answers'.")
+
+    record = save_score(
+        student_id=payload.student_id,
+        topic=resolved_topic,
+        stage=resolved_stage,
+        score=final_score,
+    )
+    return {"status": "saved", "record": record}
+
+
+@app.get("/progress/{student_id}")
+def read_progress(student_id: str):
+    """Return Before/After scores, hints used, weak concepts, and Learning Gain."""
+    return get_progress(student_id)
+
+
+if __name__ == "__main__":
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
