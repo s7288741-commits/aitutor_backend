@@ -1,9 +1,11 @@
 """SQLite progress tracker for "A Tutor for Every Learner".
 
-Stores each student's before_score, hints_used, weak_concept, and after_score
-per topic, and computes Learning Gain (after_score - before_score).
+Stores each student's before_score, hints_used, max_hint_level_used,
+weak_concept, and after_score per topic, computes Learning Gain
+(after_score - before_score), and caches AI hint responses.
 """
 
+import json
 import sqlite3
 from pathlib import Path
 from typing import Optional
@@ -11,14 +13,18 @@ from typing import Optional
 DB_PATH = Path(__file__).parent / "progress.db"
 
 
-def _get_connection(db_path: Path = DB_PATH) -> sqlite3.Connection:
-    conn = sqlite3.connect(db_path)
+def _resolve_db_path(db_path: Optional[Path]) -> Path:
+    return db_path if db_path is not None else DB_PATH
+
+
+def _get_connection(db_path: Optional[Path] = None) -> sqlite3.Connection:
+    conn = sqlite3.connect(_resolve_db_path(db_path))
     conn.row_factory = sqlite3.Row
     return conn
 
 
-def init_db(db_path: Path = DB_PATH) -> None:
-    """Create the progress table if it does not exist yet."""
+def init_db(db_path: Optional[Path] = None) -> None:
+    """Create required SQLite tables and migrate existing schemas if needed."""
     with _get_connection(db_path) as conn:
         conn.execute(
             """
@@ -27,6 +33,7 @@ def init_db(db_path: Path = DB_PATH) -> None:
                 topic TEXT NOT NULL,
                 before_score INTEGER,
                 hints_used INTEGER NOT NULL DEFAULT 0,
+                max_hint_level_used INTEGER NOT NULL DEFAULT 0,
                 weak_concept TEXT,
                 after_score INTEGER,
                 PRIMARY KEY (student_id, topic)
@@ -34,10 +41,49 @@ def init_db(db_path: Path = DB_PATH) -> None:
             """
         )
 
+        # Migrate existing progress tables created before max_hint_level_used existed.
+        cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(progress)").fetchall()
+        }
+        if "max_hint_level_used" not in cols:
+            conn.execute(
+                "ALTER TABLE progress ADD COLUMN max_hint_level_used INTEGER NOT NULL DEFAULT 0"
+            )
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS hint_cache (
+                topic TEXT NOT NULL,
+                question TEXT NOT NULL,
+                wrong_answer TEXT NOT NULL,
+                language TEXT NOT NULL,
+                response_json TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (topic, question, wrong_answer, language)
+            )
+            """
+        )
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS hint_level_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id TEXT NOT NULL,
+                topic TEXT NOT NULL,
+                level INTEGER NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+
 
 def _ensure_row(conn: sqlite3.Connection, student_id: str, topic: str) -> None:
     conn.execute(
-        "INSERT OR IGNORE INTO progress (student_id, topic, hints_used) VALUES (?, ?, 0)",
+        """
+        INSERT OR IGNORE INTO progress (student_id, topic, hints_used, max_hint_level_used)
+        VALUES (?, ?, 0, 0)
+        """,
         (student_id, topic),
     )
 
@@ -46,7 +92,7 @@ def log_hint(
     student_id: str,
     topic: str,
     weak_concept: Optional[str] = None,
-    db_path: Path = DB_PATH,
+    db_path: Optional[Path] = None,
 ) -> int:
     """Increment hints_used for a student + topic and record their weak_concept."""
     init_db(db_path)
@@ -68,12 +114,111 @@ def log_hint(
         return row["hints_used"] if row else 0
 
 
+def log_hint_level(
+    student_id: str,
+    topic: str,
+    level: int,
+    db_path: Optional[Path] = None,
+) -> dict:
+    """Log which hint level (1-3) a student opened and update max_hint_level_used."""
+    if level not in (1, 2, 3):
+        raise ValueError("level must be 1, 2, or 3")
+
+    init_db(db_path)
+    with _get_connection(db_path) as conn:
+        _ensure_row(conn, student_id, topic)
+        conn.execute(
+            "INSERT INTO hint_level_logs (student_id, topic, level) VALUES (?, ?, ?)",
+            (student_id, topic, level),
+        )
+        conn.execute(
+            """
+            UPDATE progress
+            SET max_hint_level_used = CASE
+                WHEN max_hint_level_used IS NULL OR ? > max_hint_level_used THEN ?
+                ELSE max_hint_level_used
+            END
+            WHERE student_id = ? AND topic = ?
+            """,
+            (level, level, student_id, topic),
+        )
+        row = conn.execute(
+            "SELECT * FROM progress WHERE student_id = ? AND topic = ?",
+            (student_id, topic),
+        ).fetchone()
+        return _format_row(row)
+
+
+def _cache_key(topic: str, question: str, wrong_answer: str, language: str) -> tuple[str, str, str, str]:
+    return (
+        (topic or "").strip(),
+        (question or "").strip(),
+        (wrong_answer or "").strip(),
+        (language or "").strip(),
+    )
+
+
+def get_cached_hint(
+    topic: str,
+    question: str,
+    wrong_answer: str,
+    language: str,
+    db_path: Optional[Path] = None,
+) -> Optional[dict]:
+    """Return a previously cached status='ok' tutor response, if present."""
+    init_db(db_path)
+    key = _cache_key(topic, question, wrong_answer, language)
+    with _get_connection(db_path) as conn:
+        row = conn.execute(
+            """
+            SELECT response_json
+            FROM hint_cache
+            WHERE topic = ? AND question = ? AND wrong_answer = ? AND language = ?
+            """,
+            key,
+        ).fetchone()
+    if not row:
+        return None
+    try:
+        cached = json.loads(row["response_json"])
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(cached, dict) or cached.get("status") != "ok":
+        return None
+    return cached
+
+
+def save_cached_hint(
+    topic: str,
+    question: str,
+    wrong_answer: str,
+    language: str,
+    response: dict,
+    db_path: Optional[Path] = None,
+) -> None:
+    """Store a status='ok' tutor response in hint_cache."""
+    if not isinstance(response, dict) or response.get("status") != "ok":
+        return
+
+    init_db(db_path)
+    key = _cache_key(topic, question, wrong_answer, language)
+    payload = {k: v for k, v in response.items() if k != "cached"}
+    with _get_connection(db_path) as conn:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO hint_cache (topic, question, wrong_answer, language, response_json)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (*key, json.dumps(payload, ensure_ascii=False)),
+        )
+
+
 def save_score(
     student_id: str,
     topic: str,
     stage: str,
     score: int,
-    db_path: Path = DB_PATH,
+    db_path: Optional[Path] = None,
 ) -> dict:
     """Save a 'before' or 'after' quiz score and return the updated topic record."""
     stage_clean = stage.strip().lower()
@@ -100,18 +245,20 @@ def _format_row(row: sqlite3.Row) -> dict:
     before = row["before_score"]
     after = row["after_score"]
     learning_gain = (after - before) if (before is not None and after is not None) else None
+    max_level = row["max_hint_level_used"]
     return {
         "student_id": row["student_id"],
         "topic": row["topic"],
         "before_score": before,
         "hints_used": row["hints_used"],
+        "max_hint_level_used": max_level if max_level is not None else 0,
         "weak_concept": row["weak_concept"],
         "after_score": after,
         "learning_gain": learning_gain,
     }
 
 
-def get_progress(student_id: str, db_path: Path = DB_PATH) -> dict:
+def get_progress(student_id: str, db_path: Optional[Path] = None) -> dict:
     """Return all topic progress records and overall Learning Gain for a student."""
     init_db(db_path)
     with _get_connection(db_path) as conn:

@@ -4,6 +4,7 @@ Exposes clean endpoints for the frontend:
 - GET  /topics
 - GET  /quiz/{topic}/{stage}
 - POST /hint
+- POST /hint/level
 - POST /submit
 - GET  /progress/{student_id}
 """
@@ -19,7 +20,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from database import get_progress, init_db, log_hint, save_score
+from database import get_progress, init_db, log_hint, log_hint_level, save_score
 from tutor import get_tutor_hint
 
 QUIZZES_PATH = Path(__file__).parent / "quizzes.json"
@@ -64,6 +65,12 @@ class HintRequest(BaseModel):
     wrong_answer: str
     language: str = "English"
     correct_answer: Optional[str] = None
+
+
+class HintLevelRequest(BaseModel):
+    student_id: str
+    topic: str
+    level: int
 
 
 class SubmitRequest(BaseModel):
@@ -151,7 +158,33 @@ def request_hint(payload: HintRequest):
         topic=resolved_topic,
         weak_concept=tutor_reply.get("weak_concept"),
     )
-    return {**tutor_reply, "topic": resolved_topic, "hints_used": hints_used}
+    return {
+        **tutor_reply,
+        "topic": resolved_topic,
+        "hints_used": hints_used,
+        "cached": bool(tutor_reply.get("cached", False)),
+    }
+
+
+@app.post("/hint/level")
+def record_hint_level(payload: HintLevelRequest):
+    """Log which hint level (1-3) the student opened for a topic."""
+    if payload.level not in (1, 2, 3):
+        raise HTTPException(status_code=400, detail="Hint level must be 1, 2, or 3.")
+
+    resolved_topic = _resolve_topic(payload.topic)
+    record = log_hint_level(
+        student_id=payload.student_id,
+        topic=resolved_topic,
+        level=payload.level,
+    )
+    return {
+        "status": "logged",
+        "student_id": payload.student_id,
+        "topic": resolved_topic,
+        "level": payload.level,
+        "max_hint_level_used": record["max_hint_level_used"],
+    }
 
 
 @app.post("/submit")
