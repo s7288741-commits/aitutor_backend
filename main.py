@@ -1,6 +1,7 @@
 """FastAPI backend for "A Tutor for Every Learner".
 
-Exposes 4 clean endpoints for the frontend:
+Exposes clean endpoints for the frontend:
+- GET  /topics
 - GET  /quiz/{topic}/{stage}
 - POST /hint
 - POST /submit
@@ -8,6 +9,7 @@ Exposes 4 clean endpoints for the frontend:
 """
 
 import json
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
@@ -72,15 +74,23 @@ class SubmitRequest(BaseModel):
     answers: Optional[dict[str, str]] = None
 
 
+def _slugify(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
+
+
 def _resolve_topic(topic: str) -> str:
     key = topic.strip().lower()
-    if key in TOPIC_ALIASES:
+    if key in TOPIC_ALIASES and TOPIC_ALIASES[key] in QUIZZES:
         return TOPIC_ALIASES[key]
+    slug_key = _slugify(topic)
     for canonical in QUIZZES:
-        if canonical.lower() == key:
+        if canonical.lower() == key or _slugify(canonical) == slug_key:
             return canonical
     available = ", ".join(QUIZZES.keys())
-    raise HTTPException(status_code=404, detail=f"Unknown topic '{topic}'. Choose from: {available}")
+    raise HTTPException(
+        status_code=404,
+        detail=f"Unknown topic '{topic}'. Available topics: {available}",
+    )
 
 
 def _resolve_stage(stage: str) -> str:
@@ -103,6 +113,12 @@ def _find_correct_answer(topic: str, question: str) -> Optional[str]:
 def health_check():
     """Simple check to confirm the server is running."""
     return {"status": "ok", "topics": list(QUIZZES.keys())}
+
+
+@app.get("/topics")
+def list_topics():
+    """Return the list of available topics loaded from quizzes.json."""
+    return {"topics": list(QUIZZES.keys())}
 
 
 @app.get("/quiz/{topic}/{stage}")

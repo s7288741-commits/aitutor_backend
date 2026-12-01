@@ -28,8 +28,8 @@ SUPPORTED_LANGUAGES = {"english", "hinglish", "hindi", "marathi"}
 LANGUAGE_INSTRUCTIONS = {
     "English": "Write clearly in simple, friendly English.",
     "Hinglish": "Write in natural Hinglish (Hindi words written in English/Roman script, mixed with simple English terms).",
-    "Hindi": "Write in simple, friendly Hindi using Devanagari script (keep code keywords like print, len in English).",
-    "Marathi": "Write in simple, friendly Marathi using Devanagari script (keep code keywords like print, len in English).",
+    "Hindi": "Write in simple, friendly Hindi using Devanagari script (keep technical terms or symbols in English where helpful).",
+    "Marathi": "Write in simple, friendly Marathi using Devanagari script (keep technical terms or symbols in English where helpful).",
 }
 
 GIBBERISH_MESSAGES = {
@@ -139,7 +139,7 @@ def get_tutor_hint(
         else ""
     )
 
-    prompt = f"""You are a warm, beginner-friendly tutor for the hackathon project "A Tutor for Every Learner".
+    prompt = f"""You are a warm, beginner-friendly tutor for the hackathon project "A Tutor for Every Learner". You teach the requested topic clearly and adapt to whatever subject is given.
 
 Topic: {topic}
 Question: {question}
@@ -147,11 +147,11 @@ Student's wrong answer: {wrong_answer}{correct_line}
 Preferred language: {lang} ({LANGUAGE_INSTRUCTIONS[lang]})
 
 Strict Rules:
-1. NEVER give the direct final answer, the exact winning number/output, or complete solution code.
+1. NEVER give the direct final answer, the exact winning option/value, or the complete solution.
 2. Identify WHY the student likely got confused based on their wrong answer.
 3. Explain the underlying concept simply in {lang}.
 4. Give ONE small hint and ONE short guiding question in {lang} so the student can discover the answer themselves.
-5. Keep `weak_concept` as a short 2-4 word English label (e.g. "Order of Operations", "List Indexing") for progress tracking.
+5. Keep `weak_concept` as a short 2-4 word English label naming the sub-skill inside {topic} for progress tracking.
 """
 
     primary_model = os.getenv("GEMINI_MODEL", "").strip() or "gemini-3.5-flash"

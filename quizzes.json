@@ -5,21 +5,36 @@
         "id": "math_b1",
         "concept": "Absolute Value",
         "question": "What is the value of abs(-12)?",
-        "options": ["-12", "12", "0", "-1"],
+        "options": [
+          "-12",
+          "12",
+          "0",
+          "-1"
+        ],
         "correct_answer": "12"
       },
       {
         "id": "math_b2",
         "concept": "Rounding Numbers",
         "question": "What does round(4.7) return?",
-        "options": ["4", "4.7", "5", "4.5"],
+        "options": [
+          "4",
+          "4.7",
+          "5",
+          "4.5"
+        ],
         "correct_answer": "5"
       },
       {
         "id": "math_b3",
         "concept": "Power Function",
         "question": "What is the result of pow(2, 3)?",
-        "options": ["6", "5", "8", "9"],
+        "options": [
+          "6",
+          "5",
+          "8",
+          "9"
+        ],
         "correct_answer": "8"
       }
     ],
@@ -28,21 +43,36 @@
         "id": "math_a1",
         "concept": "Absolute Value",
         "question": "What is the value of abs(-25) + 5?",
-        "options": ["-20", "20", "30", "-30"],
+        "options": [
+          "-20",
+          "20",
+          "30",
+          "-30"
+        ],
         "correct_answer": "30"
       },
       {
         "id": "math_a2",
         "concept": "Rounding Numbers",
         "question": "What does round(7.2) return?",
-        "options": ["7", "8", "7.5", "6"],
+        "options": [
+          "7",
+          "8",
+          "7.5",
+          "6"
+        ],
         "correct_answer": "7"
       },
       {
         "id": "math_a3",
         "concept": "Power Function",
         "question": "What is the result of pow(3, 2)?",
-        "options": ["6", "5", "8", "9"],
+        "options": [
+          "6",
+          "5",
+          "8",
+          "9"
+        ],
         "correct_answer": "9"
       }
     ]
@@ -53,21 +83,36 @@
         "id": "py_b1",
         "concept": "List Indexing",
         "question": "Given nums = [10, 20, 30, 40], what is nums[1]?",
-        "options": ["10", "20", "30", "Error"],
+        "options": [
+          "10",
+          "20",
+          "30",
+          "Error"
+        ],
         "correct_answer": "20"
       },
       {
         "id": "py_b2",
         "concept": "String Length",
         "question": "What does len('Python') return?",
-        "options": ["5", "6", "7", "Python"],
+        "options": [
+          "5",
+          "6",
+          "7",
+          "Python"
+        ],
         "correct_answer": "6"
       },
       {
         "id": "py_b3",
         "concept": "Floor Division",
         "question": "What is the output of 7 // 2 in Python?",
-        "options": ["3.5", "3", "4", "1"],
+        "options": [
+          "3.5",
+          "3",
+          "4",
+          "1"
+        ],
         "correct_answer": "3"
       }
     ],
@@ -76,22 +121,193 @@
         "id": "py_a1",
         "concept": "List Indexing",
         "question": "Given fruits = ['apple', 'banana', 'cherry'], what is fruits[2]?",
-        "options": ["apple", "banana", "cherry", "Error"],
+        "options": [
+          "apple",
+          "banana",
+          "cherry",
+          "Error"
+        ],
         "correct_answer": "cherry"
       },
       {
         "id": "py_a2",
         "concept": "String Length",
         "question": "What does len('Code!') return?",
-        "options": ["4", "5", "6", "Code!"],
+        "options": [
+          "4",
+          "5",
+          "6",
+          "Code!"
+        ],
         "correct_answer": "5"
       },
       {
         "id": "py_a3",
         "concept": "Floor Division",
         "question": "What is the output of 9 // 4 in Python?",
-        "options": ["2.25", "2", "3", "1"],
+        "options": [
+          "2.25",
+          "2",
+          "3",
+          "1"
+        ],
         "correct_answer": "2"
+      }
+    ]
+  },
+  "Fractions & Percentages": {
+    "before": [
+      {
+        "id": "frac_b1",
+        "concept": "Fraction to Percentage",
+        "question": "What is 1/4 expressed as a percentage?",
+        "options": [
+          "20%",
+          "25%",
+          "40%",
+          "50%"
+        ],
+        "correct_answer": "25%"
+      },
+      {
+        "id": "frac_b2",
+        "concept": "Percentage of a Number",
+        "question": "What is 20% of 50?",
+        "options": [
+          "5",
+          "10",
+          "15",
+          "20"
+        ],
+        "correct_answer": "10"
+      },
+      {
+        "id": "frac_b3",
+        "concept": "Simplifying Fractions",
+        "question": "What is 6/8 in its simplest form?",
+        "options": [
+          "2/3",
+          "3/4",
+          "4/5",
+          "3/8"
+        ],
+        "correct_answer": "3/4"
+      }
+    ],
+    "after": [
+      {
+        "id": "frac_a1",
+        "concept": "Fraction to Percentage",
+        "question": "What is 3/5 expressed as a percentage?",
+        "options": [
+          "35%",
+          "50%",
+          "60%",
+          "75%"
+        ],
+        "correct_answer": "60%"
+      },
+      {
+        "id": "frac_a2",
+        "concept": "Percentage of a Number",
+        "question": "What is 25% of 80?",
+        "options": [
+          "16",
+          "20",
+          "25",
+          "40"
+        ],
+        "correct_answer": "20"
+      },
+      {
+        "id": "frac_a3",
+        "concept": "Simplifying Fractions",
+        "question": "What is 9/12 in its simplest form?",
+        "options": [
+          "2/3",
+          "3/4",
+          "4/6",
+          "3/5"
+        ],
+        "correct_answer": "3/4"
+      }
+    ]
+  },
+  "English Grammar: Tenses": {
+    "before": [
+      {
+        "id": "eng_b1",
+        "concept": "Simple Past Tense",
+        "question": "Choose the correct verb: Yesterday, she ____ to the market.",
+        "options": [
+          "go",
+          "goes",
+          "went",
+          "going"
+        ],
+        "correct_answer": "went"
+      },
+      {
+        "id": "eng_b2",
+        "concept": "Present Continuous Tense",
+        "question": "Choose the correct form: Right now, they ____ for the exam.",
+        "options": [
+          "study",
+          "studied",
+          "are studying",
+          "will study"
+        ],
+        "correct_answer": "are studying"
+      },
+      {
+        "id": "eng_b3",
+        "concept": "Simple Future Tense",
+        "question": "Choose the correct verb: Tomorrow, I ____ my friend.",
+        "options": [
+          "visits",
+          "visited",
+          "will visit",
+          "visiting"
+        ],
+        "correct_answer": "will visit"
+      }
+    ],
+    "after": [
+      {
+        "id": "eng_a1",
+        "concept": "Simple Past Tense",
+        "question": "Choose the correct verb: Last night, we ____ a movie together.",
+        "options": [
+          "watch",
+          "watches",
+          "watched",
+          "watching"
+        ],
+        "correct_answer": "watched"
+      },
+      {
+        "id": "eng_a2",
+        "concept": "Present Continuous Tense",
+        "question": "Choose the correct form: Look! The baby ____ soundly.",
+        "options": [
+          "sleep",
+          "slept",
+          "is sleeping",
+          "will sleep"
+        ],
+        "correct_answer": "is sleeping"
+      },
+      {
+        "id": "eng_a3",
+        "concept": "Simple Future Tense",
+        "question": "Choose the correct verb: Next week, he ____ a new project.",
+        "options": [
+          "start",
+          "started",
+          "will start",
+          "starting"
+        ],
+        "correct_answer": "will start"
       }
     ]
   }
