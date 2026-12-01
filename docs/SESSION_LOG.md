@@ -1,0 +1,10 @@
+# SESSION LOG (newest at the bottom, at most 5 lines per entry, file ≤ 60 lines)
+
+## 29 Nov
+- Built the core backend with Antigravity. Fixed the API key setup (AQ key, no vertexai), switched to gemini-3.5-flash.
+- eval_test.py 10/10 live. Fixed the leak checker's false alarm. Pushed to GitHub with a README.
+
+## 1 Dec
+- Data-driven subjects: GET /topics, 2 new topics; fixed 2 ambiguous English questions.
+- Stage 1 done: hint ladder, hint_cache, POST /hint/level, test_mocked.py added.
+- Added AGENTS.md + docs/ context system and session routines.
