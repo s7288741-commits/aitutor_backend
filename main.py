@@ -8,6 +8,7 @@ Exposes clean endpoints for the frontend:
 - POST /explain
 - POST /submit
 - GET  /progress/{student_id}
+- GET  /insights/{topic}
 """
 
 import json
@@ -23,6 +24,7 @@ from pydantic import BaseModel
 
 from database import (
     get_progress,
+    get_topic_insights,
     init_db,
     log_hint,
     log_hint_level,
@@ -262,6 +264,13 @@ def submit_quiz(payload: SubmitRequest):
 def read_progress(student_id: str):
     """Return Before/After scores, hints used, weak concepts, and Learning Gain."""
     return get_progress(student_id)
+
+
+@app.get("/insights/{topic}")
+def read_topic_insights(topic: str):
+    """Return aggregated teacher insights for a topic from the database."""
+    resolved_topic = _resolve_topic(topic)
+    return get_topic_insights(resolved_topic)
 
 
 if __name__ == "__main__":

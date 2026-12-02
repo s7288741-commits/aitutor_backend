@@ -4,11 +4,13 @@ Never calls the real Gemini API; all Gemini calls are mocked.
 """
 
 import contextlib
+import gc
 import io
 import json
 import os
 import tempfile
 import unittest
+import warnings
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -465,6 +467,282 @@ class TutorFeaturesMockedTests(unittest.TestCase):
         database.save_understanding("s_legacy", "Basic Python", "partial", db_path=legacy_db)
         prog = database.get_progress("s_legacy", db_path=legacy_db)
         self.assertEqual(prog["understanding"], {"Basic Python": "partial"})
+
+    def test_insights_empty_topic_and_unknown_topic_404(self):
+        resp = self.client.get("/insights/python")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertEqual(body["topic"], "Basic Python")
+        self.assertEqual(body["students"], 0)
+        self.assertEqual(body["avg_before_score"], 0.0)
+        self.assertEqual(body["avg_after_score"], 0.0)
+        self.assertEqual(body["avg_learning_gain"], 0.0)
+        self.assertEqual(body["top_weak_concepts"], [])
+        self.assertEqual(
+            body["hint_level_distribution"], {"0": 0, "1": 0, "2": 0, "3": 0}
+        )
+        self.assertEqual(
+            body["understanding_distribution"],
+            {"understood": 0, "partial": 0, "not_yet": 0},
+        )
+
+        missing = self.client.get("/insights/nonexistent-topic")
+        self.assertEqual(missing.status_code, 404)
+        self.assertIn("Available topics:", missing.json()["detail"])
+
+    def test_insights_aggregates_metrics_top_5_concepts_and_distributions(self):
+        # 6 students in Basic Python with 6 distinct weak concepts (top 5 should be returned).
+        database.save_score("s1", "Basic Python", "before", 1, self.test_db)
+        database.save_score("s1", "Basic Python", "after", 3, self.test_db)
+        database.log_hint("s1", "Basic Python", "List Indexing", self.test_db)
+        database.log_hint_level("s1", "Basic Python", 2, self.test_db)
+        database.save_understanding("s1", "Basic Python", "understood", self.test_db)
+
+        database.save_score("s2", "Basic Python", "before", 0, self.test_db)
+        database.save_score("s2", "Basic Python", "after", 2, self.test_db)
+        database.log_hint("s2", "Basic Python", "List Indexing", self.test_db)
+        database.log_hint_level("s2", "Basic Python", 3, self.test_db)
+        database.save_understanding("s2", "Basic Python", "partial", self.test_db)
+
+        database.save_score("s3", "Basic Python", "before", 2, self.test_db)
+        database.save_score("s3", "Basic Python", "after", 2, self.test_db)
+        database.log_hint("s3", "Basic Python", "String Length", self.test_db)
+        database.log_hint_level("s3", "Basic Python", 1, self.test_db)
+        database.save_understanding("s3", "Basic Python", "not_yet", self.test_db)
+
+        # s4 has only a before score + hint (no after score, no explain verdict, max level 0).
+        database.save_score("s4", "Basic Python", "before", 1, self.test_db)
+        database.log_hint("s4", "Basic Python", "Floor Division", self.test_db)
+
+        database.log_hint("s5", "Basic Python", "List Slicing", self.test_db)
+        database.log_hint_level("s5", "Basic Python", 1, self.test_db)
+        database.save_understanding("s5", "Basic Python", "understood", self.test_db)
+
+        database.log_hint("s6", "Basic Python", "Negative Indexing", self.test_db)
+        database.log_hint("s7", "Basic Python", "Type Conversion", self.test_db)
+
+        # Separate topic row should not affect Basic Python insights.
+        database.save_score("s1", "Basic Maths Functions", "before", 0, self.test_db)
+        database.log_hint("s1", "Basic Maths Functions", "Absolute Value", self.test_db)
+
+        resp = self.client.get("/insights/Basic Python")
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+
+        self.assertEqual(data["students"], 7)
+        # before: (1 + 0 + 2 + 1) / 4 = 1.0; after: (3 + 2 + 2) / 3 = 2.33; gain: (2 + 2 + 0) / 3 = 1.33
+        self.assertEqual(data["avg_before_score"], 1.0)
+        self.assertEqual(data["avg_after_score"], 2.33)
+        self.assertEqual(data["avg_learning_gain"], 1.33)
+
+        self.assertEqual(len(data["top_weak_concepts"]), 5)
+        self.assertEqual(
+            data["top_weak_concepts"][0], {"concept": "List Indexing", "count": 2}
+        )
+        self.assertEqual(
+            data["hint_level_distribution"], {"0": 3, "1": 2, "2": 1, "3": 1}
+        )
+        self.assertEqual(
+            data["understanding_distribution"],
+            {"understood": 2, "partial": 1, "not_yet": 1},
+        )
+
+    def test_eval_report_generation_mocked(self):
+        # 5 synthetic cases exercising passed, regenerated, redacted, cache hit, fallback, gibberish.
+        sample_cases = [
+            {
+                "id": 1,
+                "topic": "Basic Python",
+                "question": "What does len('Python') return?",
+                "wrong_answer": "5",
+                "correct_answer": "6",
+                "language": "English",
+                "is_gibberish": False,
+            },
+            {
+                "id": 2,
+                "topic": "Basic Python",
+                "question": "What does len('Python') return?",
+                "wrong_answer": "5",
+                "correct_answer": "6",
+                "language": "English",
+                "is_gibberish": False,
+            },
+            {
+                "id": 3,
+                "topic": "Basic Maths Functions",
+                "question": "What does round(4.7) return?",
+                "wrong_answer": "4",
+                "correct_answer": "5",
+                "language": "Hinglish",
+                "is_gibberish": False,
+            },
+            {
+                "id": 4,
+                "topic": "Basic Maths Functions",
+                "question": "What is the result of pow(2, 3)?",
+                "wrong_answer": "6",
+                "correct_answer": "8",
+                "language": "Hindi",
+                "is_gibberish": False,
+            },
+            {
+                "id": 5,
+                "topic": "Basic Python",
+                "question": "What does len('Code!') return?",
+                "wrong_answer": "asdfghjkl",
+                "correct_answer": "5",
+                "language": "Marathi",
+                "is_gibberish": True,
+            },
+            {
+                "id": 6,
+                "topic": "Basic Python",
+                "question": "What is the output of 7 // 2 in Python?",
+                "wrong_answer": "3.5",
+                "correct_answer": "3",
+                "language": "Hindi",
+                "is_gibberish": False,
+            },
+        ]
+
+        clean_len = {
+            "weak_concept": "String Length",
+            "confusion_reason": "You miscounted one letter.",
+            "explanation": "len() counts every character inside quotes.",
+            "hint_level_1": "Count each character carefully.",
+            "hint_level_2": "Count from the first letter to the last.",
+            "hint_level_3": "For example, len('Cat') is 3.",
+            "guiding_question": "How many letters are in 'Python'?",
+        }
+        leak_round = {
+            "weak_concept": "Rounding Numbers",
+            "confusion_reason": "You dropped the decimal instead of rounding.",
+            "explanation": "round() rounds to the nearest whole number, so 5.",
+            "hint_level_1": "Check the digit after the decimal.",
+            "hint_level_2": "Round up when the decimal is .5 or higher.",
+            "hint_level_3": "For example, round(2.8) is 3.",
+            "guiding_question": "Is 4.7 closer to 4 or the next integer?",
+        }
+        clean_round = {
+            "weak_concept": "Rounding Numbers",
+            "confusion_reason": "You truncated instead of rounding.",
+            "explanation": "round() picks the nearest integer.",
+            "hint_level_1": "Look at the tenths digit.",
+            "hint_level_2": "When the decimal part is .5 or above, round upward.",
+            "hint_level_3": "For example, round(2.8) gives 3.",
+            "guiding_question": "Which whole number is 4.7 closest to?",
+        }
+        leak_pow = {
+            "weak_concept": "Power Function",
+            "confusion_reason": "You multiplied instead of raising to a power.",
+            "explanation": "pow(2, 3) equals 8.",
+            "hint_level_1": "Use repeated multiplication.",
+            "hint_level_2": "Multiply the base three times.",
+            "hint_level_3": "For example, pow(3, 2) is 9.",
+            "guiding_question": "What is 2 * 2 * 2?",
+        }
+
+        # Case 1 -> clean_len (1 call)
+        # Case 2 -> cache hit (0 calls)
+        # Case 3 -> leak_round then clean_round (2 calls -> regenerated)
+        # Case 4 -> leak_pow twice (2 calls -> redacted)
+        # Case 5 -> gibberish (0 calls)
+        # Case 6 -> all 4 models fail (4 RuntimeErrors -> fallback)
+        side_effects = [
+            _fake_response(clean_len),
+            _fake_response(leak_round),
+            _fake_response(clean_round),
+            _fake_response(leak_pow),
+            _fake_response(leak_pow),
+            RuntimeError("down 1"),
+            RuntimeError("down 2"),
+            RuntimeError("down 3"),
+            RuntimeError("down 4"),
+        ]
+        fake_cls, calls = _make_mock_client(side_effects)
+
+        json_out = Path(self.tmpdir.name) / "eval_report.json"
+        md_out = Path(self.tmpdir.name) / "eval_report.md"
+
+        stdout = io.StringIO()
+        with (
+            patch.dict(
+                os.environ,
+                {"GEMINI_API_KEY": "fake-key", "GEMINI_MODEL": "gemini-3.5-flash"},
+            ),
+            patch.object(tutor.genai, "Client", fake_cls),
+            contextlib.redirect_stdout(stdout),
+        ):
+            report = eval_test.run_eval(
+                cases=sample_cases,
+                sleep_seconds=0,
+                json_path=json_out,
+                md_path=md_out,
+            )
+
+        self.assertEqual(len(calls), 9)
+        self.assertTrue(json_out.exists())
+        self.assertTrue(md_out.exists())
+
+        loaded = json.loads(json_out.read_text(encoding="utf-8"))
+        self.assertEqual(loaded, report)
+        self.assertTrue(loaded["date"])
+        self.assertEqual(loaded["model"], "gemini-3.5-flash")
+        self.assertEqual(loaded["total_cases"], 6)
+        self.assertEqual(loaded["passed_cases"], 6)
+        self.assertEqual(loaded["pass_rate"], 100.0)
+        self.assertEqual(loaded["leak_rate"], 0.0)
+        self.assertEqual(
+            loaded["guard_results"],
+            {"passed": 4, "regenerated": 1, "redacted": 1},
+        )
+        self.assertEqual(loaded["fallback_cases"], 1)
+        self.assertEqual(loaded["fallback_rate"], 16.7)
+        self.assertEqual(loaded["cache_hits"], 1)
+        self.assertIsInstance(loaded["avg_response_time_seconds"], float)
+        self.assertEqual(
+            loaded["pass_rate_per_language"],
+            {
+                "English": {"passed": 2, "total": 2, "pass_rate": 100.0},
+                "Hinglish": {"passed": 1, "total": 1, "pass_rate": 100.0},
+                "Hindi": {"passed": 2, "total": 2, "pass_rate": 100.0},
+                "Marathi": {"passed": 1, "total": 1, "pass_rate": 100.0},
+            },
+        )
+
+        md_text = md_out.read_text(encoding="utf-8")
+        self.assertIn("Evaluation Report", md_text)
+        self.assertIn("gemini-3.5-flash", md_text)
+        self.assertIn("passed=4, regenerated=1, redacted=1", md_text)
+        self.assertIn("Fallback Rate", md_text)
+        self.assertIn("Cache Hits", md_text)
+        self.assertIn("Pass Rate by Language", md_text)
+
+    def test_database_closes_connections_without_resource_warnings(self):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            database.save_score("rw_stu", "Basic Python", "before", 1, self.test_db)
+            database.log_hint("rw_stu", "Basic Python", "List Indexing", self.test_db)
+            database.log_hint_level("rw_stu", "Basic Python", 2, self.test_db)
+            database.save_understanding("rw_stu", "Basic Python", "partial", self.test_db)
+            database.save_cached_hint(
+                "Basic Python",
+                "Q?",
+                "A",
+                "English",
+                {"status": "ok", "guard": "passed", "hint": "H"},
+                self.test_db,
+            )
+            database.get_cached_hint("Basic Python", "Q?", "A", "English", self.test_db)
+            database.get_progress("rw_stu", self.test_db)
+            database.get_topic_insights("Basic Python", self.test_db)
+            gc.collect()
+
+        resource_warnings = [
+            w for w in caught if issubclass(w.category, ResourceWarning)
+        ]
+        self.assertEqual(resource_warnings, [])
 
 
 if __name__ == "__main__":
