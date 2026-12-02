@@ -6,7 +6,7 @@ Format: [x] done · [ ] to do · [~] in progress
 - [x] Stage 0: core backend: /quiz, /hint, /submit, /progress, SQLite, eval_test.py (10/10 live)
 - [x] Stage 0b: data-driven subjects: GET /topics, 4 topics, answer keys checked by a human
 - [x] Stage 1: hint ladder (3 levels, 1 AI call), hint_cache, POST /hint/level, max_hint_level_used
-- [~] Stage 2: leak guard (regenerate → redact) + POST /explain (understood / partial / not_yet)
+- [x] Stage 2: leak guard (regenerate → redact) + POST /explain (understood / partial / not_yet)
 - [ ] Stage 3: GET /insights/{topic} (top mistakes, avg learning gain) + eval report file with metrics
 - [ ] Stage 4: integration with the frontend (Thu 4 Dec). FEATURE FREEZE Thu night.
 
