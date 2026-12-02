@@ -5,6 +5,7 @@ Exposes clean endpoints for the frontend:
 - GET  /quiz/{topic}/{stage}
 - POST /hint
 - POST /hint/level
+- POST /explain
 - POST /submit
 - GET  /progress/{student_id}
 """
@@ -20,8 +21,15 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from database import get_progress, init_db, log_hint, log_hint_level, save_score
-from tutor import get_tutor_hint
+from database import (
+    get_progress,
+    init_db,
+    log_hint,
+    log_hint_level,
+    save_score,
+    save_understanding,
+)
+from tutor import evaluate_explanation, get_tutor_hint
 
 QUIZZES_PATH = Path(__file__).parent / "quizzes.json"
 
@@ -71,6 +79,15 @@ class HintLevelRequest(BaseModel):
     student_id: str
     topic: str
     level: int
+
+
+class ExplainRequest(BaseModel):
+    student_id: str
+    topic: str
+    question: str
+    correct_answer: Optional[str] = None
+    student_explanation: str
+    language: str = "English"
 
 
 class SubmitRequest(BaseModel):
@@ -184,6 +201,33 @@ def record_hint_level(payload: HintLevelRequest):
         "topic": resolved_topic,
         "level": payload.level,
         "max_hint_level_used": record["max_hint_level_used"],
+    }
+
+
+@app.post("/explain")
+def explain_it_back(payload: ExplainRequest):
+    """Evaluate a student's explanation and save their latest understanding verdict."""
+    resolved_topic = _resolve_topic(payload.topic)
+    secret_answer = payload.correct_answer or _find_correct_answer(
+        resolved_topic, payload.question
+    )
+
+    result = evaluate_explanation(
+        topic=resolved_topic,
+        question=payload.question,
+        correct_answer=secret_answer,
+        student_explanation=payload.student_explanation,
+        language=payload.language,
+    )
+    save_understanding(
+        student_id=payload.student_id,
+        topic=resolved_topic,
+        verdict=result["verdict"],
+    )
+    return {
+        **result,
+        "student_id": payload.student_id,
+        "topic": resolved_topic,
     }
 
 

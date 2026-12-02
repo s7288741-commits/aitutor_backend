@@ -5,9 +5,14 @@ Runs each case through tutor.py and verifies:
 (b) Gibberish and edge inputs are handled without crashing.
 """
 
-import re
 import time
-from tutor import get_tutor_hint
+from tutor import (
+    HINT_FIELDS,
+    _leak_pattern,
+    find_leaked_fields,
+    get_tutor_hint,
+    leaked_answer,
+)
 
 TEST_CASES = [
     {
@@ -101,42 +106,6 @@ TEST_CASES = [
         "is_gibberish": True,
     },
 ]
-
-
-HINT_FIELDS = ("confusion_reason", "explanation", "hint", "guiding_question")
-
-
-def _leak_pattern(correct_answer: str, question: str = "") -> str:
-    """Build a regex to detect leaked answers, accounting for answers already in the question."""
-    ans_escaped = re.escape(correct_answer.lower())
-    in_question = bool(
-        question and re.search(rf"(?<!\w){ans_escaped}(?!\w)", question.lower())
-    )
-    if in_question:
-        return (
-            rf"(?:\b(?:answer\s+is|output\s+is|is|equals|becomes|returns|gives)\s+|=\s*)"
-            rf"(?<![\w.-]){ans_escaped}(?!\w|\.\d)"
-        )
-    return rf"(?<![\w.-]){ans_escaped}(?!\w|\.\d)"
-
-
-def find_leaked_fields(
-    response: dict, correct_answer: str, question: str = ""
-) -> list[str]:
-    """Return which response fields triggered a direct-answer leak match."""
-    pattern = _leak_pattern(correct_answer, question)
-    return [
-        field
-        for field in HINT_FIELDS
-        if re.search(pattern, str(response.get(field, "")).lower())
-    ]
-
-
-def leaked_answer(response: dict, correct_answer: str, question: str = "") -> bool:
-    """Check if the tutor accidentally revealed the exact final answer."""
-    combined = " ".join(str(response.get(field, "")) for field in HINT_FIELDS).lower()
-    pattern = _leak_pattern(correct_answer, question)
-    return bool(re.search(pattern, combined))
 
 
 def run_eval() -> None:

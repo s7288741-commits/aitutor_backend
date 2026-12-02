@@ -36,12 +36,13 @@ def init_db(db_path: Optional[Path] = None) -> None:
                 max_hint_level_used INTEGER NOT NULL DEFAULT 0,
                 weak_concept TEXT,
                 after_score INTEGER,
+                understanding TEXT,
                 PRIMARY KEY (student_id, topic)
             )
             """
         )
 
-        # Migrate existing progress tables created before max_hint_level_used existed.
+        # Migrate existing progress tables created before newer columns existed.
         cols = {
             row["name"]
             for row in conn.execute("PRAGMA table_info(progress)").fetchall()
@@ -49,6 +50,10 @@ def init_db(db_path: Optional[Path] = None) -> None:
         if "max_hint_level_used" not in cols:
             conn.execute(
                 "ALTER TABLE progress ADD COLUMN max_hint_level_used INTEGER NOT NULL DEFAULT 0"
+            )
+        if "understanding" not in cols:
+            conn.execute(
+                "ALTER TABLE progress ADD COLUMN understanding TEXT"
             )
 
         conn.execute(
@@ -185,6 +190,8 @@ def get_cached_hint(
         return None
     if not isinstance(cached, dict) or cached.get("status") != "ok":
         return None
+    if cached.get("guard") == "redacted":
+        return None
     return cached
 
 
@@ -196,8 +203,12 @@ def save_cached_hint(
     response: dict,
     db_path: Optional[Path] = None,
 ) -> None:
-    """Store a status='ok' tutor response in hint_cache."""
-    if not isinstance(response, dict) or response.get("status") != "ok":
+    """Store a status='ok' tutor response in hint_cache (never caches redacted results)."""
+    if (
+        not isinstance(response, dict)
+        or response.get("status") != "ok"
+        or response.get("guard") == "redacted"
+    ):
         return
 
     init_db(db_path)
@@ -241,11 +252,37 @@ def save_score(
         return _format_row(row)
 
 
+def save_understanding(
+    student_id: str,
+    topic: str,
+    verdict: str,
+    db_path: Optional[Path] = None,
+) -> dict:
+    """Save the latest explain-it-back verdict for a student + topic."""
+    verdict_clean = (verdict or "").strip().lower()
+    if verdict_clean not in {"understood", "partial", "not_yet"}:
+        raise ValueError("verdict must be 'understood', 'partial', or 'not_yet'")
+
+    init_db(db_path)
+    with _get_connection(db_path) as conn:
+        _ensure_row(conn, student_id, topic)
+        conn.execute(
+            "UPDATE progress SET understanding = ? WHERE student_id = ? AND topic = ?",
+            (verdict_clean, student_id, topic),
+        )
+        row = conn.execute(
+            "SELECT * FROM progress WHERE student_id = ? AND topic = ?",
+            (student_id, topic),
+        ).fetchone()
+        return _format_row(row)
+
+
 def _format_row(row: sqlite3.Row) -> dict:
     before = row["before_score"]
     after = row["after_score"]
     learning_gain = (after - before) if (before is not None and after is not None) else None
     max_level = row["max_hint_level_used"]
+    understanding = row["understanding"] if "understanding" in row.keys() else None
     return {
         "student_id": row["student_id"],
         "topic": row["topic"],
@@ -255,6 +292,7 @@ def _format_row(row: sqlite3.Row) -> dict:
         "weak_concept": row["weak_concept"],
         "after_score": after,
         "learning_gain": learning_gain,
+        "understanding": understanding,
     }
 
 
@@ -270,10 +308,16 @@ def get_progress(student_id: str, db_path: Optional[Path] = None) -> dict:
     topics = [_format_row(r) for r in rows]
     gains = [t["learning_gain"] for t in topics if t["learning_gain"] is not None]
     total_hints = sum(t["hints_used"] for t in topics)
+    understanding = {
+        t["topic"]: t["understanding"]
+        for t in topics
+        if t["understanding"] is not None
+    }
 
     return {
         "student_id": student_id,
         "topics": topics,
         "total_hints_used": total_hints,
         "overall_learning_gain": sum(gains) if gains else None,
+        "understanding": understanding,
     }

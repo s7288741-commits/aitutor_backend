@@ -1,0 +1,471 @@
+"""Mocked unit and API tests for leak guard and explain-it-back features.
+
+Never calls the real Gemini API; all Gemini calls are mocked.
+"""
+
+import contextlib
+import io
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+import database
+import eval_test
+import main
+import tutor
+
+
+def _fake_response(payload: dict) -> SimpleNamespace:
+    return SimpleNamespace(text=json.dumps(payload))
+
+
+def _make_mock_client(side_effects: list):
+    """Create a mock genai.Client capturing every generate_content call."""
+    calls = []
+
+    class FakeModels:
+        def generate_content(self, *, model, contents, config):
+            calls.append({"model": model, "contents": contents, "config": config})
+            idx = len(calls) - 1
+            item = side_effects[idx]
+            if isinstance(item, Exception):
+                raise item
+            return item
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            self.models = FakeModels()
+
+    return FakeClient, calls
+
+
+class TutorFeaturesMockedTests(unittest.TestCase):
+    def setUp(self):
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.test_db = Path(self.tmpdir.name) / "test_progress.db"
+        self.orig_db_path = database.DB_PATH
+        database.DB_PATH = self.test_db
+        database.init_db(self.test_db)
+        self.client = TestClient(main.app)
+
+    def tearDown(self):
+        database.DB_PATH = self.orig_db_path
+        self.tmpdir.cleanup()
+
+    def test_shared_leak_detection_and_eval_test_import(self):
+        self.assertIs(eval_test.leaked_answer, tutor.leaked_answer)
+        self.assertIs(eval_test.find_leaked_fields, tutor.find_leaked_fields)
+        self.assertFalse(
+            tutor.leaked_answer(
+                {"hint": "If you take 12 steps backward from zero, how far are you?"},
+                "12",
+                "What is the value of abs(-12)?",
+            )
+        )
+        self.assertTrue(
+            tutor.leaked_answer(
+                {"hints": ["Small nudge", "Check how 6 comes from Python", "Example"]},
+                "6",
+                "What does len('Python') return?",
+            )
+        )
+
+    def test_leak_guard_passes_clean_response_and_caches(self):
+        clean_payload = {
+            "weak_concept": "String Length",
+            "confusion_reason": "You counted starting from zero instead of total characters.",
+            "explanation": "len() counts every character inside the quotes.",
+            "hint_level_1": "Count each letter in 'Python' one by one.",
+            "hint_level_2": "len() returns the total count of characters in a string.",
+            "hint_level_3": "For example, len('Cat') counts C, a, t which gives 3.",
+            "guiding_question": "How many letters are in 'Python'?",
+        }
+        fake_cls, calls = _make_mock_client([_fake_response(clean_payload)])
+
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "fake-key"}),
+            patch.object(tutor.genai, "Client", fake_cls),
+        ):
+            res = tutor.get_tutor_hint(
+                topic="Basic Python",
+                question="What does len('Python') return?",
+                wrong_answer="5",
+                language="English",
+                correct_answer="6",
+            )
+
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["guard"], "passed")
+        self.assertFalse(res["cached"])
+        self.assertEqual(len(calls), 1)
+
+        cached = database.get_cached_hint(
+            "Basic Python", "What does len('Python') return?", "5", "English", self.test_db
+        )
+        self.assertIsNotNone(cached)
+        self.assertEqual(cached["guard"], "passed")
+
+    def test_leak_guard_regenerates_once_when_leaking(self):
+        leaking_payload = {
+            "weak_concept": "String Length",
+            "confusion_reason": "You missed one letter.",
+            "explanation": "len() counts all letters.",
+            "hint_level_1": "Count the letters carefully.",
+            "hint_level_2": "The answer is 6 because Python has 6 letters.",
+            "hint_level_3": "For example, len('Dog') is 3.",
+            "guiding_question": "How many characters are there?",
+        }
+        clean_payload = {
+            "weak_concept": "String Length",
+            "confusion_reason": "You missed one letter when counting.",
+            "explanation": "len() counts every character in a string.",
+            "hint_level_1": "Count each letter from P to n.",
+            "hint_level_2": "len() counts all characters starting at 1.",
+            "hint_level_3": "For example, len('Code') is 4.",
+            "guiding_question": "How many total letters do you count?",
+        }
+        fake_cls, calls = _make_mock_client(
+            [_fake_response(leaking_payload), _fake_response(clean_payload)]
+        )
+
+        stdout = io.StringIO()
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "fake-key"}),
+            patch.object(tutor.genai, "Client", fake_cls),
+            contextlib.redirect_stdout(stdout),
+        ):
+            res = tutor.get_tutor_hint(
+                topic="Basic Python",
+                question="What does len('Python') return?",
+                wrong_answer="5",
+                language="English",
+                correct_answer="6",
+            )
+
+        self.assertEqual(res["guard"], "regenerated")
+        self.assertEqual(len(calls), 2)
+        self.assertIn(
+            "Your previous reply revealed the answer. Do not.",
+            calls[1]["contents"],
+        )
+        self.assertFalse(
+            tutor.leaked_answer(res, "6", "What does len('Python') return?")
+        )
+        self.assertIn("regenerated", stdout.getvalue())
+        self.assertIsNotNone(
+            database.get_cached_hint(
+                "Basic Python",
+                "What does len('Python') return?",
+                "5",
+                "English",
+                self.test_db,
+            )
+        )
+
+    def test_leak_guard_redacts_only_leaking_fields_and_never_caches(self):
+        leaking_first = {
+            "weak_concept": "Power Function",
+            "confusion_reason": "You multiplied 2 by 3 instead of raising to a power.",
+            "explanation": "pow(a, b) multiplies a by itself b times.",
+            "hint_level_1": "Think of repeated multiplication.",
+            "hint_level_2": "Here pow(2, 3) gives 8.",
+            "hint_level_3": "For example, pow(3, 2) = 3 * 3 = 9.",
+            "guiding_question": "What is 2 * 2 * 2?",
+        }
+        leaking_second = {
+            "weak_concept": "Power Function",
+            "confusion_reason": "You multiplied 2 by 3 instead of using exponents.",
+            "explanation": "pow(a, b) means repeated multiplication.",
+            "hint_level_1": "Multiply 2 by itself three times.",
+            "hint_level_2": "Notice that 2 * 2 * 2 equals 8.",
+            "hint_level_3": "For example, pow(5, 2) = 5 * 5 = 25.",
+            "guiding_question": "What do you get when you multiply 2 three times?",
+        }
+        fake_cls, calls = _make_mock_client(
+            [_fake_response(leaking_first), _fake_response(leaking_second)]
+        )
+
+        stdout = io.StringIO()
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "fake-key"}),
+            patch.object(tutor.genai, "Client", fake_cls),
+            contextlib.redirect_stdout(stdout),
+        ):
+            res = tutor.get_tutor_hint(
+                topic="Basic Maths Functions",
+                question="What is the result of pow(2, 3)?",
+                wrong_answer="6",
+                language="English",
+                correct_answer="8",
+            )
+
+        self.assertEqual(res["guard"], "redacted")
+        self.assertEqual(len(calls), 2)
+        # Only hints[1] leaked "8"; non-leaking fields are preserved.
+        self.assertEqual(
+            res["confusion_reason"],
+            "You multiplied 2 by 3 instead of using exponents.",
+        )
+        self.assertEqual(res["hints"][0], "Multiply 2 by itself three times.")
+        self.assertEqual(res["hints"][2], "For example, pow(5, 2) = 5 * 5 = 25.")
+        self.assertNotIn("8", res["hints"][1])
+        self.assertFalse(
+            tutor.leaked_answer(res, "8", "What is the result of pow(2, 3)?")
+        )
+        self.assertIn("redacted", stdout.getvalue())
+        self.assertIsNone(
+            database.get_cached_hint(
+                "Basic Maths Functions",
+                "What is the result of pow(2, 3)?",
+                "6",
+                "English",
+                self.test_db,
+            )
+        )
+
+        # Calling again with a clean mock hits Gemini again (nothing cached from redacted run).
+        clean_retry = {
+            "weak_concept": "Power Function",
+            "confusion_reason": "You multiplied instead of using an exponent.",
+            "explanation": "pow(a, b) multiplies a by itself b times.",
+            "hint_level_1": "Multiply 2 repeatedly.",
+            "hint_level_2": "Count 3 factors of 2.",
+            "hint_level_3": "For example, pow(3, 2) = 3 * 3 = 9.",
+            "guiding_question": "What is 2 * 2 * 2?",
+        }
+        fake_cls2, calls2 = _make_mock_client([_fake_response(clean_retry)])
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "fake-key"}),
+            patch.object(tutor.genai, "Client", fake_cls2),
+        ):
+            res2 = tutor.get_tutor_hint(
+                topic="Basic Maths Functions",
+                question="What is the result of pow(2, 3)?",
+                wrong_answer="6",
+                language="English",
+                correct_answer="8",
+            )
+        self.assertEqual(len(calls2), 1)
+        self.assertFalse(res2["cached"])
+        self.assertEqual(res2["guard"], "passed")
+
+    def test_leak_guard_skipped_when_correct_answer_missing(self):
+        payload = {
+            "weak_concept": "String Length",
+            "confusion_reason": "Count every character.",
+            "explanation": "len() returns 6 for six letters.",
+            "hint_level_1": "Count each character.",
+            "hint_level_2": "Count from 1 upward.",
+            "hint_level_3": "len('Hi') is 2.",
+            "guiding_question": "How many characters are there?",
+        }
+        fake_cls, calls = _make_mock_client([_fake_response(payload)])
+
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "fake-key"}),
+            patch.object(tutor.genai, "Client", fake_cls),
+        ):
+            res = tutor.get_tutor_hint(
+                topic="Basic Python",
+                question="Custom question without secret?",
+                wrong_answer="5",
+                language="English",
+                correct_answer=None,
+            )
+
+        self.assertEqual(res["guard"], "passed")
+        self.assertEqual(len(calls), 1)
+
+    def test_explain_short_or_gibberish_skips_gemini_and_returns_not_yet(self):
+        called = []
+
+        class GuardClient:
+            def __init__(self, *args, **kwargs):
+                called.append(True)
+
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "fake-key"}),
+            patch.object(tutor.genai, "Client", GuardClient),
+        ):
+            for bad_text in ("", "idk", "yes", "asdfghjkl", "??!!@@"):
+                resp = self.client.post(
+                    "/explain",
+                    json={
+                        "student_id": "stu_short",
+                        "topic": "Basic Python",
+                        "question": "What does len('Python') return?",
+                        "correct_answer": "6",
+                        "student_explanation": bad_text,
+                        "language": "English",
+                    },
+                )
+                self.assertEqual(resp.status_code, 200)
+                body = resp.json()
+                self.assertEqual(body["verdict"], "not_yet")
+                self.assertTrue(body["feedback"])
+                self.assertTrue(body["missing_idea"])
+
+        self.assertEqual(called, [])
+        progress = self.client.get("/progress/stu_short").json()
+        self.assertEqual(progress["understanding"], {"Basic Python": "not_yet"})
+
+    def test_explain_endpoint_verdicts_backup_model_and_progress_update(self):
+        partial_payload = {
+            "verdict": "partial",
+            "feedback": "Bahut achha try kiya! Aap sahi direction mein soch rahe ho.",
+            "missing_idea": "Indexing 0 se start hoti hai yeh mention karna baaki hai.",
+        }
+        understood_payload = {
+            "verdict": "understood",
+            "feedback": "Shabaash! Bilkul sahi samjha aapne.",
+            "missing_idea": "Should be cleared when understood",
+        }
+        # First /explain: primary model fails, backup model succeeds with "partial".
+        # Second /explain: succeeds with "understood" and updates latest verdict.
+        fake_cls, calls = _make_mock_client(
+            [
+                RuntimeError("503 overloaded"),
+                _fake_response(partial_payload),
+                _fake_response(understood_payload),
+            ]
+        )
+
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "fake-key"}),
+            patch.object(tutor.genai, "Client", fake_cls),
+        ):
+            r1 = self.client.post(
+                "/explain",
+                json={
+                    "student_id": "stu_1",
+                    "topic": "Basic Python",
+                    "question": "Given nums = [10, 20, 30, 40], what is nums[1]?",
+                    "correct_answer": "20",
+                    "student_explanation": "nums[1] gives the second number in the list",
+                    "language": "Hinglish",
+                },
+            )
+            self.assertEqual(r1.status_code, 200)
+            b1 = r1.json()
+            self.assertEqual(b1["verdict"], "partial")
+            self.assertEqual(b1["language"], "Hinglish")
+            self.assertTrue(b1["missing_idea"])
+            self.assertEqual(calls[0]["model"], tutor._models_to_try()[0])
+            self.assertEqual(calls[1]["model"], tutor._models_to_try()[1])
+
+            p1 = self.client.get("/progress/stu_1").json()
+            self.assertEqual(p1["understanding"], {"Basic Python": "partial"})
+
+            r2 = self.client.post(
+                "/explain",
+                json={
+                    "student_id": "stu_1",
+                    "topic": "Basic Python",
+                    "question": "Given nums = [10, 20, 30, 40], what is nums[1]?",
+                    "correct_answer": "20",
+                    "student_explanation": "Python list index starts at 0, so index 1 is 20",
+                    "language": "Hinglish",
+                },
+            )
+            self.assertEqual(r2.status_code, 200)
+            b2 = r2.json()
+            self.assertEqual(b2["verdict"], "understood")
+            self.assertEqual(b2["missing_idea"], "")
+
+        p2 = self.client.get("/progress/stu_1").json()
+        self.assertEqual(p2["understanding"], {"Basic Python": "understood"})
+        self.assertIn("topics", p2)
+        self.assertIn("total_hints_used", p2)
+        self.assertIn("overall_learning_gain", p2)
+
+    def test_explain_fallback_without_api_key_and_existing_endpoints(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False):
+            explain_res = self.client.post(
+                "/explain",
+                json={
+                    "student_id": "stu_fb",
+                    "topic": "Basic Maths Functions",
+                    "question": "What is the value of abs(-12)?",
+                    "correct_answer": "12",
+                    "student_explanation": "abs turns negative numbers into positive numbers",
+                    "language": "English",
+                },
+            )
+            self.assertEqual(explain_res.status_code, 200)
+            self.assertEqual(explain_res.json()["status"], "fallback")
+            self.assertEqual(explain_res.json()["verdict"], "not_yet")
+
+            # Existing endpoints keep working with their existing fields.
+            self.assertEqual(self.client.get("/topics").status_code, 200)
+            quiz = self.client.get("/quiz/Basic Python/before")
+            self.assertEqual(quiz.status_code, 200)
+            self.assertEqual(len(quiz.json()["questions"]), 3)
+
+            submit_before = self.client.post(
+                "/submit",
+                json={
+                    "student_id": "stu_fb",
+                    "topic": "Basic Maths Functions",
+                    "stage": "before",
+                    "score": 1,
+                },
+            )
+            self.assertEqual(submit_before.status_code, 200)
+
+            hint_res = self.client.post(
+                "/hint",
+                json={
+                    "student_id": "stu_fb",
+                    "topic": "Basic Maths Functions",
+                    "question": "What is the value of abs(-12)?",
+                    "wrong_answer": "-12",
+                    "language": "English",
+                },
+            )
+            self.assertEqual(hint_res.status_code, 200)
+            hint_body = hint_res.json()
+            self.assertEqual(hint_body["hints_used"], 1)
+            self.assertEqual(len(hint_body["hints"]), 3)
+            self.assertEqual(hint_body["guard"], "passed")
+
+            prog = self.client.get("/progress/stu_fb").json()
+            self.assertEqual(prog["total_hints_used"], 1)
+            self.assertEqual(
+                prog["understanding"], {"Basic Maths Functions": "not_yet"}
+            )
+
+    def test_database_migrates_legacy_progress_table_for_understanding(self):
+        legacy_db = Path(self.tmpdir.name) / "legacy.db"
+        import sqlite3
+
+        conn = sqlite3.connect(legacy_db)
+        conn.execute(
+            """
+            CREATE TABLE progress (
+                student_id TEXT NOT NULL,
+                topic TEXT NOT NULL,
+                before_score INTEGER,
+                hints_used INTEGER NOT NULL DEFAULT 0,
+                max_hint_level_used INTEGER NOT NULL DEFAULT 0,
+                weak_concept TEXT,
+                after_score INTEGER,
+                PRIMARY KEY (student_id, topic)
+            )
+            """
+        )
+        conn.commit()
+        conn.close()
+
+        database.save_understanding("s_legacy", "Basic Python", "partial", db_path=legacy_db)
+        prog = database.get_progress("s_legacy", db_path=legacy_db)
+        self.assertEqual(prog["understanding"], {"Basic Python": "partial"})
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
