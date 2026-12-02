@@ -37,3 +37,6 @@
 - AI-written quiz questions can have 2 correct options. A human must check every answer key.
   (We fixed: "Next week he ___" had "starts"; "Tomorrow I ___" had "visit".)
 - Editing JSON by hand can break it. Validate with: `python3 -c "import json; json.load(open('quizzes.json'))"`
+
+## Database
+- Python's `with sqlite3.connect(...) as conn:` only commits/rolls back; it does NOT close the connection. Always close via `finally: conn.close()` in `_get_connection()`.

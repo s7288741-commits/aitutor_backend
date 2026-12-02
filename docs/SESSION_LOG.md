@@ -12,3 +12,7 @@
 ## 2 Dec
 - Stage 2 done: leak guard (regenerate once → redact leaking fields) and POST /explain (understood/partial/not_yet).
 - Verified py_compile and test_mocked.py (9/9 mocked tests passing).
+
+## 2 Dec (Stage 3)
+- Stage 3 done: GET /insights/{topic} (teacher insights from SQLite) and eval_test.py JSON/Markdown reports.
+- Fixed SQLite ResourceWarning by closing connections in database.py; test_mocked.py 13/13 passing.
