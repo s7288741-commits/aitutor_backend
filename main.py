@@ -39,13 +39,15 @@ with QUIZZES_PATH.open("r", encoding="utf-8") as f:
     QUIZZES: dict = json.load(f)
 
 TOPIC_ALIASES = {
-    "basic maths functions": "Basic Maths Functions",
-    "basic-maths-functions": "Basic Maths Functions",
-    "basic maths": "Basic Maths Functions",
-    "maths": "Basic Maths Functions",
     "basic python": "Basic Python",
     "basic-python": "Basic Python",
     "python": "Basic Python",
+    "data structures": "Data Structures",
+    "data-structures": "Data Structures",
+    "ds": "Data Structures",
+    "c programming": "C Programming",
+    "c-programming": "C Programming",
+    "c": "C Programming",
 }
 
 

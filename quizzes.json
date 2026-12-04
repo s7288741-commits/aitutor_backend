@@ -1,82 +1,4 @@
 {
-  "Basic Maths Functions": {
-    "before": [
-      {
-        "id": "math_b1",
-        "concept": "Absolute Value",
-        "question": "What is the value of abs(-12)?",
-        "options": [
-          "-12",
-          "12",
-          "0",
-          "-1"
-        ],
-        "correct_answer": "12"
-      },
-      {
-        "id": "math_b2",
-        "concept": "Rounding Numbers",
-        "question": "What does round(4.7) return?",
-        "options": [
-          "4",
-          "4.7",
-          "5",
-          "4.5"
-        ],
-        "correct_answer": "5"
-      },
-      {
-        "id": "math_b3",
-        "concept": "Power Function",
-        "question": "What is the result of pow(2, 3)?",
-        "options": [
-          "6",
-          "5",
-          "8",
-          "9"
-        ],
-        "correct_answer": "8"
-      }
-    ],
-    "after": [
-      {
-        "id": "math_a1",
-        "concept": "Absolute Value",
-        "question": "What is the value of abs(-25) + 5?",
-        "options": [
-          "-20",
-          "20",
-          "30",
-          "-30"
-        ],
-        "correct_answer": "30"
-      },
-      {
-        "id": "math_a2",
-        "concept": "Rounding Numbers",
-        "question": "What does round(7.2) return?",
-        "options": [
-          "7",
-          "8",
-          "7.5",
-          "6"
-        ],
-        "correct_answer": "7"
-      },
-      {
-        "id": "math_a3",
-        "concept": "Power Function",
-        "question": "What is the result of pow(3, 2)?",
-        "options": [
-          "6",
-          "5",
-          "8",
-          "9"
-        ],
-        "correct_answer": "9"
-      }
-    ]
-  },
   "Basic Python": {
     "before": [
       {
@@ -155,159 +77,159 @@
       }
     ]
   },
-  "Fractions & Percentages": {
+  "Data Structures": {
     "before": [
       {
-        "id": "frac_b1",
-        "concept": "Fraction to Percentage",
-        "question": "What is 1/4 expressed as a percentage?",
+        "id": "ds_b1",
+        "concept": "Stack (LIFO)",
+        "question": "You push 1, 2 and 3 (in that order) onto an empty stack, then pop once. Which element is removed?",
         "options": [
-          "20%",
-          "25%",
-          "40%",
-          "50%"
+          "1",
+          "2",
+          "3",
+          "None"
         ],
-        "correct_answer": "25%"
+        "correct_answer": "3"
       },
       {
-        "id": "frac_b2",
-        "concept": "Percentage of a Number",
-        "question": "What is 20% of 50?",
+        "id": "ds_b2",
+        "concept": "Queue (FIFO)",
+        "question": "You enqueue A, B and C (in that order) into an empty queue, then dequeue once. Which element is removed?",
+        "options": [
+          "A",
+          "B",
+          "C",
+          "None"
+        ],
+        "correct_answer": "A"
+      },
+      {
+        "id": "ds_b3",
+        "concept": "Binary search",
+        "question": "What is the worst-case time complexity of binary search on a sorted array of n elements?",
+        "options": [
+          "O(1)",
+          "O(log n)",
+          "O(n)",
+          "O(n log n)"
+        ],
+        "correct_answer": "O(log n)"
+      }
+    ],
+    "after": [
+      {
+        "id": "ds_a1",
+        "concept": "Stack (LIFO)",
+        "question": "You push 10, 20, 30 and 40 (in that order) onto an empty stack, then pop twice. Which element is now on top?",
+        "options": [
+          "10",
+          "20",
+          "30",
+          "40"
+        ],
+        "correct_answer": "20"
+      },
+      {
+        "id": "ds_a2",
+        "concept": "Queue (FIFO)",
+        "question": "You enqueue 5, 10, 15 and 20 (in that order) into an empty queue, then dequeue twice. Which element is now at the front?",
         "options": [
           "5",
           "10",
           "15",
           "20"
         ],
-        "correct_answer": "10"
+        "correct_answer": "15"
       },
       {
-        "id": "frac_b3",
-        "concept": "Simplifying Fractions",
-        "question": "What is 6/8 in its simplest form?",
+        "id": "ds_a3",
+        "concept": "Binary search",
+        "question": "Which condition must an array meet before you can use binary search on it?",
         "options": [
-          "2/3",
-          "3/4",
-          "4/5",
-          "3/8"
+          "It must be sorted",
+          "It must have an even number of elements",
+          "It must not contain zeros",
+          "It must be stored as a linked list"
         ],
-        "correct_answer": "3/4"
-      }
-    ],
-    "after": [
-      {
-        "id": "frac_a1",
-        "concept": "Fraction to Percentage",
-        "question": "What is 3/5 expressed as a percentage?",
-        "options": [
-          "35%",
-          "50%",
-          "60%",
-          "75%"
-        ],
-        "correct_answer": "60%"
-      },
-      {
-        "id": "frac_a2",
-        "concept": "Percentage of a Number",
-        "question": "What is 25% of 80?",
-        "options": [
-          "16",
-          "20",
-          "25",
-          "40"
-        ],
-        "correct_answer": "20"
-      },
-      {
-        "id": "frac_a3",
-        "concept": "Simplifying Fractions",
-        "question": "What is 9/12 in its simplest form?",
-        "options": [
-          "2/3",
-          "3/4",
-          "4/6",
-          "3/5"
-        ],
-        "correct_answer": "3/4"
+        "correct_answer": "It must be sorted"
       }
     ]
   },
-  "English Grammar: Tenses": {
+  "C Programming": {
     "before": [
       {
-        "id": "eng_b1",
-        "concept": "Simple Past Tense",
-        "question": "Choose the correct verb: Yesterday, she ____ to the market.",
+        "id": "c_b1",
+        "concept": "Array indexing",
+        "question": "What is the output of this C code?\n\nint a[5] = {10, 20, 30, 40, 50};\nprintf(\"%d\", a[2]);",
         "options": [
-          "go",
-          "goes",
-          "went",
-          "going"
+          "20",
+          "30",
+          "40",
+          "Error"
         ],
-        "correct_answer": "went"
+        "correct_answer": "30"
       },
       {
-        "id": "eng_b2",
-        "concept": "Present Continuous Tense",
-        "question": "Choose the correct form: Right now, they ____ for the exam.",
+        "id": "c_b2",
+        "concept": "Pointers",
+        "question": "What is the output of this C code?\n\nint x = 5;\nint *p = &x;\n*p = 8;\nprintf(\"%d\", x);",
         "options": [
-          "study",
-          "studied",
-          "are studying",
-          "will study"
+          "5",
+          "8",
+          "The address of x",
+          "Error"
         ],
-        "correct_answer": "are studying"
+        "correct_answer": "8"
       },
       {
-        "id": "eng_b3",
-        "concept": "Simple Future Tense",
-        "question": "Choose the correct verb: Tomorrow, I ____ my friend.",
+        "id": "c_b3",
+        "concept": "Function parameters",
+        "question": "What is the output of this C code?\n\nvoid change(int n) { n = 100; }\n\nint main(void) {\n    int a = 7;\n    change(a);\n    printf(\"%d\", a);\n    return 0;\n}",
         "options": [
-          "visits",
-          "visited",
-          "will visit",
-          "visiting"
+          "7",
+          "100",
+          "0",
+          "Error"
         ],
-        "correct_answer": "will visit"
+        "correct_answer": "7"
       }
     ],
     "after": [
       {
-        "id": "eng_a1",
-        "concept": "Simple Past Tense",
-        "question": "Choose the correct verb: Last night, we ____ a movie together.",
+        "id": "c_a1",
+        "concept": "Array indexing",
+        "question": "What is the output of this C code?\n\nint a[] = {3, 6, 9, 12};\nprintf(\"%d\", a[1] + a[3]);",
         "options": [
-          "watch",
-          "watches",
-          "watched",
-          "watching"
+          "9",
+          "15",
+          "18",
+          "21"
         ],
-        "correct_answer": "watched"
+        "correct_answer": "18"
       },
       {
-        "id": "eng_a2",
-        "concept": "Present Continuous Tense",
-        "question": "Choose the correct form: Look! The baby ____ soundly.",
+        "id": "c_a2",
+        "concept": "Pointers",
+        "question": "What is the output of this C code?\n\nint x = 10;\nint *p = &x;\n*p = *p + 5;\nprintf(\"%d\", x);",
         "options": [
-          "sleep",
-          "slept",
-          "is sleeping",
-          "will sleep"
+          "5",
+          "10",
+          "15",
+          "Error"
         ],
-        "correct_answer": "is sleeping"
+        "correct_answer": "15"
       },
       {
-        "id": "eng_a3",
-        "concept": "Simple Future Tense",
-        "question": "Choose the correct verb: Next week, he ____ a new project.",
+        "id": "c_a3",
+        "concept": "Function parameters",
+        "question": "What is the output of this C code?\n\nvoid change(int *n) { *n = 50; }\n\nint main(void) {\n    int a = 4;\n    change(&a);\n    printf(\"%d\", a);\n    return 0;\n}",
         "options": [
-          "start",
-          "started",
-          "will start",
-          "starting"
+          "4",
+          "50",
+          "0",
+          "Error"
         ],
-        "correct_answer": "will start"
+        "correct_answer": "50"
       }
     ]
   }

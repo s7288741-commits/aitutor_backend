@@ -1,10 +1,11 @@
 # A Tutor for Every Learner: AI Backend
 
-An AI tutor that **teaches instead of telling**. When a student gets a question wrong, the AI works out *why* they were confused, explains the idea in their own language, and gives **one small hint**. It never gives away the answer.
+An AI tutor for **SY CSE students** that **teaches instead of telling**. When a student gets a question wrong, the AI works out *why* they were confused, explains the idea in their own language, and gives **one small hint**. It never gives away the answer.
 
 It proves learning with a **Before quiz → AI hints → After quiz** loop and stores the improvement as a **Learning Gain** score.
 
-**Topics:** Basic Python, Basic Maths Functions
+**Audience:** SY CSE students
+**Topics:** Basic Python, Data Structures, C Programming
 **Languages:** English, Hinglish, Hindi, Marathi
 
 ---
@@ -75,7 +76,7 @@ Base URL: `http://127.0.0.1:8000` (CORS is enabled for the frontend)
 | POST | `/submit` | Save a Before/After quiz score | No |
 | GET | `/progress/{student_id}` | Scores, hints used, weak concepts, Learning Gain | No |
 
-**`/quiz` values:** `topic` = `Basic Python` or `Basic Maths Functions`; `stage` = `before` or `after`.
+**`/quiz` values:** `topic` = `Basic Python`, `Data Structures`, or `C Programming` (or aliases like `python`, `ds`, `c`); `stage` = `before` or `after`.
 
 **`POST /hint` body**
 
@@ -113,12 +114,12 @@ Required: `student_id`, `topic`, `stage`. Send either `score` or `answers`.
 python3 eval_test.py
 ```
 
-This runs **10 synthetic (fake) students**, with no real personal data, across both topics and all 4 languages, including gibberish inputs. For each case it checks:
+This runs **10 synthetic (fake) students**, with no real personal data, across all 3 topics and all 4 languages, including gibberish inputs. For each case it checks:
 
 - **No answer leak:** the AI must not reveal the correct answer.
 - **No crash:** gibberish input is handled safely.
 
-Latest result: **10/10 passed** with live Gemini responses.
+Latest result: initial 2-topic eval **10/10 passed** with live Gemini responses (3-topic SY CSE eval ready to run).
 
 > Each run uses about 8 AI requests. The free tier allows about 20 requests per model per day, so don't run it repeatedly.
 
@@ -142,7 +143,7 @@ aitutor_backend/
 ├── main.py            # FastAPI server and the endpoints
 ├── tutor.py           # AI tutor engine (prompt rules, backups, fallback)
 ├── database.py        # SQLite storage and Learning Gain calculation
-├── quizzes.json       # Before/After questions for both topics
+├── quizzes.json       # Before/After questions for all 3 SY CSE topics
 ├── eval_test.py       # 10 synthetic-student safety tests
 ├── check_models.py    # Checks which Gemini models are available
 ├── requirements.txt   # Python packages

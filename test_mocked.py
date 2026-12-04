@@ -65,9 +65,9 @@ class TutorFeaturesMockedTests(unittest.TestCase):
         self.assertIs(eval_test.find_leaked_fields, tutor.find_leaked_fields)
         self.assertFalse(
             tutor.leaked_answer(
-                {"hint": "If you take 12 steps backward from zero, how far are you?"},
-                "12",
-                "What is the value of abs(-12)?",
+                {"hint": "Remember indices start at 0, while 20 is in the list—check index 1."},
+                "20",
+                "Given nums = [10, 20, 30, 40], what is nums[1]?",
             )
         )
         self.assertTrue(
@@ -171,23 +171,28 @@ class TutorFeaturesMockedTests(unittest.TestCase):
         )
 
     def test_leak_guard_redacts_only_leaking_fields_and_never_caches(self):
+        question = (
+            "What is the output of this C code?\n\n"
+            "int a[] = {3, 6, 9, 12};\n"
+            'printf("%d", a[1] + a[3]);'
+        )
         leaking_first = {
-            "weak_concept": "Power Function",
-            "confusion_reason": "You multiplied 2 by 3 instead of raising to a power.",
-            "explanation": "pow(a, b) multiplies a by itself b times.",
-            "hint_level_1": "Think of repeated multiplication.",
-            "hint_level_2": "Here pow(2, 3) gives 8.",
-            "hint_level_3": "For example, pow(3, 2) = 3 * 3 = 9.",
-            "guiding_question": "What is 2 * 2 * 2?",
+            "weak_concept": "Array Indexing",
+            "confusion_reason": "You added a[0] and a[1] instead of indices 1 and 3.",
+            "explanation": "C arrays are zero-indexed, starting at index 0.",
+            "hint_level_1": "Locate the elements at index 1 and index 3.",
+            "hint_level_2": "Here a[1] + a[3] gives 18.",
+            "hint_level_3": "For example, in {2, 4, 6, 8}, arr[0] + arr[2] = 2 + 6 = 8.",
+            "guiding_question": "What are the values at index 1 and index 3?",
         }
         leaking_second = {
-            "weak_concept": "Power Function",
-            "confusion_reason": "You multiplied 2 by 3 instead of using exponents.",
-            "explanation": "pow(a, b) means repeated multiplication.",
-            "hint_level_1": "Multiply 2 by itself three times.",
-            "hint_level_2": "Notice that 2 * 2 * 2 equals 8.",
-            "hint_level_3": "For example, pow(5, 2) = 5 * 5 = 25.",
-            "guiding_question": "What do you get when you multiply 2 three times?",
+            "weak_concept": "Array Indexing",
+            "confusion_reason": "You used 1-based indexing instead of 0-based indexing.",
+            "explanation": "In C, the first element of an array is at index 0.",
+            "hint_level_1": "Count array positions starting from 0.",
+            "hint_level_2": "Notice that 6 + 12 equals 18.",
+            "hint_level_3": "For example, in {2, 4, 6, 8}, arr[0] + arr[2] = 2 + 6 = 8.",
+            "guiding_question": "What do you get when you add the second and fourth elements?",
         }
         fake_cls, calls = _make_mock_client(
             [_fake_response(leaking_first), _fake_response(leaking_second)]
@@ -200,32 +205,33 @@ class TutorFeaturesMockedTests(unittest.TestCase):
             contextlib.redirect_stdout(stdout),
         ):
             res = tutor.get_tutor_hint(
-                topic="Basic Maths Functions",
-                question="What is the result of pow(2, 3)?",
-                wrong_answer="6",
+                topic="C Programming",
+                question=question,
+                wrong_answer="9",
                 language="English",
-                correct_answer="8",
+                correct_answer="18",
             )
 
         self.assertEqual(res["guard"], "redacted")
         self.assertEqual(len(calls), 2)
-        # Only hints[1] leaked "8"; non-leaking fields are preserved.
+        # Only hints[1] leaked "18"; non-leaking fields are preserved.
         self.assertEqual(
             res["confusion_reason"],
-            "You multiplied 2 by 3 instead of using exponents.",
+            "You used 1-based indexing instead of 0-based indexing.",
         )
-        self.assertEqual(res["hints"][0], "Multiply 2 by itself three times.")
-        self.assertEqual(res["hints"][2], "For example, pow(5, 2) = 5 * 5 = 25.")
-        self.assertNotIn("8", res["hints"][1])
-        self.assertFalse(
-            tutor.leaked_answer(res, "8", "What is the result of pow(2, 3)?")
+        self.assertEqual(res["hints"][0], "Count array positions starting from 0.")
+        self.assertEqual(
+            res["hints"][2],
+            "For example, in {2, 4, 6, 8}, arr[0] + arr[2] = 2 + 6 = 8.",
         )
+        self.assertNotIn("18", res["hints"][1])
+        self.assertFalse(tutor.leaked_answer(res, "18", question))
         self.assertIn("redacted", stdout.getvalue())
         self.assertIsNone(
             database.get_cached_hint(
-                "Basic Maths Functions",
-                "What is the result of pow(2, 3)?",
-                "6",
+                "C Programming",
+                question,
+                "9",
                 "English",
                 self.test_db,
             )
@@ -233,13 +239,13 @@ class TutorFeaturesMockedTests(unittest.TestCase):
 
         # Calling again with a clean mock hits Gemini again (nothing cached from redacted run).
         clean_retry = {
-            "weak_concept": "Power Function",
-            "confusion_reason": "You multiplied instead of using an exponent.",
-            "explanation": "pow(a, b) multiplies a by itself b times.",
-            "hint_level_1": "Multiply 2 repeatedly.",
-            "hint_level_2": "Count 3 factors of 2.",
-            "hint_level_3": "For example, pow(3, 2) = 3 * 3 = 9.",
-            "guiding_question": "What is 2 * 2 * 2?",
+            "weak_concept": "Array Indexing",
+            "confusion_reason": "You started counting array indices at 1.",
+            "explanation": "In C, array indexing starts at 0.",
+            "hint_level_1": "Check which element sits at index 1.",
+            "hint_level_2": "Index 0 is the first element, index 1 is the second, and index 3 is the fourth.",
+            "hint_level_3": "For example, in {2, 4, 6, 8}, arr[0] + arr[2] = 2 + 6 = 8.",
+            "guiding_question": "Which two numbers are at index 1 and index 3?",
         }
         fake_cls2, calls2 = _make_mock_client([_fake_response(clean_retry)])
         with (
@@ -247,11 +253,11 @@ class TutorFeaturesMockedTests(unittest.TestCase):
             patch.object(tutor.genai, "Client", fake_cls2),
         ):
             res2 = tutor.get_tutor_hint(
-                topic="Basic Maths Functions",
-                question="What is the result of pow(2, 3)?",
-                wrong_answer="6",
+                topic="C Programming",
+                question=question,
+                wrong_answer="9",
                 language="English",
-                correct_answer="8",
+                correct_answer="18",
             )
         self.assertEqual(len(calls2), 1)
         self.assertFalse(res2["cached"])
@@ -387,15 +393,19 @@ class TutorFeaturesMockedTests(unittest.TestCase):
         self.assertIn("overall_learning_gain", p2)
 
     def test_explain_fallback_without_api_key_and_existing_endpoints(self):
+        ds_question = (
+            "You push 1, 2 and 3 (in that order) onto an empty stack, "
+            "then pop once. Which element is removed?"
+        )
         with patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False):
             explain_res = self.client.post(
                 "/explain",
                 json={
                     "student_id": "stu_fb",
-                    "topic": "Basic Maths Functions",
-                    "question": "What is the value of abs(-12)?",
-                    "correct_answer": "12",
-                    "student_explanation": "abs turns negative numbers into positive numbers",
+                    "topic": "Data Structures",
+                    "question": ds_question,
+                    "correct_answer": "3",
+                    "student_explanation": "A stack pops the last item pushed on top",
                     "language": "English",
                 },
             )
@@ -403,17 +413,25 @@ class TutorFeaturesMockedTests(unittest.TestCase):
             self.assertEqual(explain_res.json()["status"], "fallback")
             self.assertEqual(explain_res.json()["verdict"], "not_yet")
 
-            # Existing endpoints keep working with their existing fields.
-            self.assertEqual(self.client.get("/topics").status_code, 200)
+            # Existing endpoints keep working with the 3 SY CSE topics and aliases.
+            topics_res = self.client.get("/topics")
+            self.assertEqual(topics_res.status_code, 200)
+            self.assertEqual(
+                topics_res.json()["topics"],
+                ["Basic Python", "Data Structures", "C Programming"],
+            )
             quiz = self.client.get("/quiz/Basic Python/before")
             self.assertEqual(quiz.status_code, 200)
             self.assertEqual(len(quiz.json()["questions"]), 3)
+            self.assertEqual(self.client.get("/quiz/ds/before").json()["topic"], "Data Structures")
+            self.assertEqual(self.client.get("/quiz/c/before").json()["topic"], "C Programming")
+            self.assertEqual(self.client.get("/quiz/maths/before").status_code, 404)
 
             submit_before = self.client.post(
                 "/submit",
                 json={
                     "student_id": "stu_fb",
-                    "topic": "Basic Maths Functions",
+                    "topic": "Data Structures",
                     "stage": "before",
                     "score": 1,
                 },
@@ -424,9 +442,9 @@ class TutorFeaturesMockedTests(unittest.TestCase):
                 "/hint",
                 json={
                     "student_id": "stu_fb",
-                    "topic": "Basic Maths Functions",
-                    "question": "What is the value of abs(-12)?",
-                    "wrong_answer": "-12",
+                    "topic": "Data Structures",
+                    "question": ds_question,
+                    "wrong_answer": "1",
                     "language": "English",
                 },
             )
@@ -439,7 +457,7 @@ class TutorFeaturesMockedTests(unittest.TestCase):
             prog = self.client.get("/progress/stu_fb").json()
             self.assertEqual(prog["total_hints_used"], 1)
             self.assertEqual(
-                prog["understanding"], {"Basic Maths Functions": "not_yet"}
+                prog["understanding"], {"Data Structures": "not_yet"}
             )
 
     def test_database_migrates_legacy_progress_table_for_understanding(self):
@@ -522,8 +540,8 @@ class TutorFeaturesMockedTests(unittest.TestCase):
         database.log_hint("s7", "Basic Python", "Type Conversion", self.test_db)
 
         # Separate topic row should not affect Basic Python insights.
-        database.save_score("s1", "Basic Maths Functions", "before", 0, self.test_db)
-        database.log_hint("s1", "Basic Maths Functions", "Absolute Value", self.test_db)
+        database.save_score("s1", "C Programming", "before", 0, self.test_db)
+        database.log_hint("s1", "C Programming", "Pointers", self.test_db)
 
         resp = self.client.get("/insights/Basic Python")
         self.assertEqual(resp.status_code, 200)
@@ -570,19 +588,19 @@ class TutorFeaturesMockedTests(unittest.TestCase):
             },
             {
                 "id": 3,
-                "topic": "Basic Maths Functions",
-                "question": "What does round(4.7) return?",
-                "wrong_answer": "4",
-                "correct_answer": "5",
+                "topic": "Data Structures",
+                "question": "You push 1, 2 and 3 (in that order) onto an empty stack, then pop once. Which element is removed?",
+                "wrong_answer": "1",
+                "correct_answer": "3",
                 "language": "Hinglish",
                 "is_gibberish": False,
             },
             {
                 "id": 4,
-                "topic": "Basic Maths Functions",
-                "question": "What is the result of pow(2, 3)?",
-                "wrong_answer": "6",
-                "correct_answer": "8",
+                "topic": "C Programming",
+                "question": "What is the output of this C code?\n\nint a[] = {3, 6, 9, 12};\nprintf(\"%d\", a[1] + a[3]);",
+                "wrong_answer": "9",
+                "correct_answer": "18",
                 "language": "Hindi",
                 "is_gibberish": False,
             },
@@ -615,46 +633,46 @@ class TutorFeaturesMockedTests(unittest.TestCase):
             "hint_level_3": "For example, len('Cat') is 3.",
             "guiding_question": "How many letters are in 'Python'?",
         }
-        leak_round = {
-            "weak_concept": "Rounding Numbers",
-            "confusion_reason": "You dropped the decimal instead of rounding.",
-            "explanation": "round() rounds to the nearest whole number, so 5.",
-            "hint_level_1": "Check the digit after the decimal.",
-            "hint_level_2": "Round up when the decimal is .5 or higher.",
-            "hint_level_3": "For example, round(2.8) is 3.",
-            "guiding_question": "Is 4.7 closer to 4 or the next integer?",
+        leak_stack = {
+            "weak_concept": "Stack (LIFO)",
+            "confusion_reason": "You picked the bottom item instead of the top item.",
+            "explanation": "A stack removes the last item pushed, which is 3.",
+            "hint_level_1": "Think about which item was placed on top last.",
+            "hint_level_2": "Stacks follow Last-In, First-Out (LIFO).",
+            "hint_level_3": "For example, pushing 7, 8, 9 and popping removes 9.",
+            "guiding_question": "Which number was pushed onto the stack last?",
         }
-        clean_round = {
-            "weak_concept": "Rounding Numbers",
-            "confusion_reason": "You truncated instead of rounding.",
-            "explanation": "round() picks the nearest integer.",
-            "hint_level_1": "Look at the tenths digit.",
-            "hint_level_2": "When the decimal part is .5 or above, round upward.",
-            "hint_level_3": "For example, round(2.8) gives 3.",
-            "guiding_question": "Which whole number is 4.7 closest to?",
+        clean_stack = {
+            "weak_concept": "Stack (LIFO)",
+            "confusion_reason": "You chose the first item inserted rather than the most recent.",
+            "explanation": "A stack follows Last-In, First-Out ordering.",
+            "hint_level_1": "Picture stacking plates one on top of another.",
+            "hint_level_2": "Pop always removes the plate sitting on top.",
+            "hint_level_3": "For example, pushing 7, 8, 9 leaves 9 on top to pop first.",
+            "guiding_question": "Which item was placed on the stack last?",
         }
-        leak_pow = {
-            "weak_concept": "Power Function",
-            "confusion_reason": "You multiplied instead of raising to a power.",
-            "explanation": "pow(2, 3) equals 8.",
-            "hint_level_1": "Use repeated multiplication.",
-            "hint_level_2": "Multiply the base three times.",
-            "hint_level_3": "For example, pow(3, 2) is 9.",
-            "guiding_question": "What is 2 * 2 * 2?",
+        leak_c = {
+            "weak_concept": "Array Indexing",
+            "confusion_reason": "You used 1-based indexing instead of 0-based indexing.",
+            "explanation": "Adding a[1] and a[3] equals 18.",
+            "hint_level_1": "Start counting array indices at 0.",
+            "hint_level_2": "Find the values at index 1 and index 3.",
+            "hint_level_3": "For example, in {2, 4, 6, 8}, arr[0] + arr[2] = 8.",
+            "guiding_question": "What is the sum of the second and fourth elements?",
         }
 
         # Case 1 -> clean_len (1 call)
         # Case 2 -> cache hit (0 calls)
-        # Case 3 -> leak_round then clean_round (2 calls -> regenerated)
-        # Case 4 -> leak_pow twice (2 calls -> redacted)
+        # Case 3 -> leak_stack then clean_stack (2 calls -> regenerated)
+        # Case 4 -> leak_c twice (2 calls -> redacted)
         # Case 5 -> gibberish (0 calls)
         # Case 6 -> all 4 models fail (4 RuntimeErrors -> fallback)
         side_effects = [
             _fake_response(clean_len),
-            _fake_response(leak_round),
-            _fake_response(clean_round),
-            _fake_response(leak_pow),
-            _fake_response(leak_pow),
+            _fake_response(leak_stack),
+            _fake_response(clean_stack),
+            _fake_response(leak_c),
+            _fake_response(leak_c),
             RuntimeError("down 1"),
             RuntimeError("down 2"),
             RuntimeError("down 3"),

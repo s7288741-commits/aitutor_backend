@@ -1,5 +1,8 @@
 # ARCHITECTURE
 
+**Audience:** SY CSE students
+**Subjects (`quizzes.json`):** Basic Python, Data Structures, C Programming
+
 ## Student flow
 1. Pick subject + language → GET /topics
 2. Before quiz → GET /quiz/{topic}/before → POST /submit (stage "before")
