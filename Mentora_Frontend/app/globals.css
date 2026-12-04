@@ -1,0 +1,317 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Mentora design foundation. Source of truth: DESIGN.md */
+
+/* ---------- 1. Raw tokens ---------- */
+@theme {
+  /* Colour */
+  --color-obsidian: #0b0b0a;
+  --color-charcoal: #161614;
+  --color-graphite: #211f1c;
+  --color-stone: #3a3631;
+  --color-ash: #8a847a;
+  --color-ivory: #eae5de;
+  --color-champagne: #a89b7a;
+  --color-bronze: #8c6a43;
+  --color-sage: #8fa37e;
+  --color-amber: #c9a25b;
+  --color-clay: #b9826a;
+
+  /* Radius: 2px inputs/tags, 6px surfaces and buttons */
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 10px;
+
+  /* Layout widths */
+  --container-page: 85rem; /* 1360px */
+  --container-reading: 44rem; /* quiz, tutor */
+  /* prose width: Tailwind's built-in max-w-prose (65ch) */
+
+  /* Depth */
+  --shadow-soft: 0 24px 60px -30px rgb(0 0 0 / 0.6);
+
+  /* Motion */
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-rise: rise 0.7s var(--ease-editorial) both;
+  --animate-fade: fade 0.4s var(--ease-editorial) both;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes loading-bar {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+/* ---------- 2. Fonts (vars injected by next/font in layout.tsx) ---------- */
+@theme inline {
+  --font-serif: var(--font-instrument-serif), var(--font-noto-serif-deva), Georgia, serif;
+  --font-sans: var(--font-geist-sans), var(--font-noto-sans-deva), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-heading: var(--font-serif);
+
+  /* shadcn semantic mapping, so generated components inherit the palette */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+  color-scheme: dark;
+  --radius: 6px;
+
+  --background: #0b0b0a;
+  --foreground: #eae5de;
+  --card: #161614;
+  --card-foreground: #eae5de;
+  --popover: #161614;
+  --popover-foreground: #eae5de;
+  --primary: #eae5de;
+  --primary-foreground: #0b0b0a;
+  --secondary: #211f1c;
+  --secondary-foreground: #eae5de;
+  --muted: #211f1c;
+  --muted-foreground: #8a847a;
+  --accent: #211f1c;
+  --accent-foreground: #eae5de;
+  --destructive: #b9826a;
+  --border: #3a3631;
+  --input: #3a3631;
+  --ring: #a89b7a;
+  --chart-1: #a89b7a;
+  --chart-2: #eae5de;
+  --chart-3: #8a847a;
+  --chart-4: #8c6a43;
+  --chart-5: #3a3631;
+  --sidebar: #161614;
+  --sidebar-foreground: #eae5de;
+  --sidebar-primary: #eae5de;
+  --sidebar-primary-foreground: #0b0b0a;
+  --sidebar-accent: #211f1c;
+  --sidebar-accent-foreground: #eae5de;
+  --sidebar-border: #3a3631;
+  --sidebar-ring: #a89b7a;
+
+  /* Line heights, loosened for Devanagari below */
+  --lh-display: 0.95;
+  --lh-h1: 1;
+  --lh-h2: 1.1;
+  --lh-body: 1.6;
+}
+
+/* ---------- 3. Base ---------- */
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply bg-obsidian font-sans text-ivory;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply min-h-dvh bg-obsidian text-base text-ivory;
+    line-height: var(--lh-body);
+    /* The one permitted gradient: a soft top vignette */
+    background-image: radial-gradient(
+      120% 60% at 50% -10%,
+      rgb(234 229 222 / 0.045),
+      transparent 60%
+    );
+    background-attachment: fixed;
+  }
+  /* Film grain, 3% */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    pointer-events: none;
+    opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  ::selection {
+    background: rgb(168 155 122 / 0.35);
+    color: #eae5de;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-champagne);
+    outline-offset: 2px;
+  }
+  :lang(hi),
+  :lang(mr) {
+    --lh-display: 1.25;
+    --lh-h1: 1.3;
+    --lh-h2: 1.35;
+    --lh-body: 1.8;
+  }
+}
+
+/* ---------- 4. Typography scale ---------- */
+@utility type-display {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(3.5rem, 2rem + 6.5vw, 7.5rem); /* 56 → 120 */
+  line-height: var(--lh-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+@utility type-h1 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(2.5rem, 1.9rem + 2.6vw, 4rem); /* 40 → 64 */
+  line-height: var(--lh-h1);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+@utility type-h2 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(1.75rem, 1.45rem + 1.3vw, 2.5rem); /* 28 → 40 */
+  line-height: var(--lh-h2);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+@utility type-h3 {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: clamp(1.125rem, 1.07rem + 0.25vw, 1.25rem); /* 18 → 20 */
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+@utility type-body {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: var(--lh-body);
+  text-wrap: pretty;
+}
+@utility type-small {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+@utility type-label {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+@utility type-metric {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- 5. Layout ---------- */
+@utility section-y {
+  padding-block: 4rem;
+  @media (width >= 64rem) {
+    padding-block: 7rem;
+  }
+}
+
+/* ---------- 6. Surfaces ---------- */
+@utility surface {
+  background-color: var(--color-charcoal);
+  border: 1px solid rgb(58 54 49 / 0.6);
+  border-radius: var(--radius-lg);
+}
+@utility surface-raised {
+  background-color: var(--color-charcoal);
+  border: 1px solid rgb(58 54 49 / 0.6);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+}
+/* Glass: nav, overlays, hint drawer only. Never behind quiz text or charts. */
+@utility glass {
+  background-color: rgb(22 22 20 / 0.6);
+  border: 1px solid rgb(234 229 222 / 0.08);
+  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+  backdrop-filter: blur(18px) saturate(1.1);
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: rgb(22 22 20 / 0.96);
+  }
+}
+
+/* ---------- 7. Micro-interactions ---------- */
+/* Directional arrows lean toward where they lead when their control is hovered. */
+:is(a, button) > :is(.lucide-arrow-right, .lucide-arrow-left, .lucide-arrow-up-right) {
+  transition: translate 0.3s var(--ease-editorial);
+}
+:is(a, button):hover > .lucide-arrow-right {
+  translate: 3px 0;
+}
+:is(a, button):hover > .lucide-arrow-left {
+  translate: -3px 0;
+}
+:is(a, button):hover > .lucide-arrow-up-right {
+  translate: 2px -2px;
+}
+
+/* ---------- 8. Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
