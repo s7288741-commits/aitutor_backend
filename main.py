@@ -223,11 +223,13 @@ def explain_it_back(payload: ExplainRequest):
         student_explanation=payload.student_explanation,
         language=payload.language,
     )
-    save_understanding(
-        student_id=payload.student_id,
-        topic=resolved_topic,
-        verdict=result["verdict"],
-    )
+    # A "fallback" means the AI was unreachable, so nothing was judged: don't save a verdict.
+    if result.get("status") != "fallback":
+        save_understanding(
+            student_id=payload.student_id,
+            topic=resolved_topic,
+            verdict=result["verdict"],
+        )
     return {
         **result,
         "student_id": payload.student_id,
