@@ -40,3 +40,4 @@
 
 ## Database
 - Python's `with sqlite3.connect(...) as conn:` only commits/rolls back; it does NOT close the connection. Always close via `finally: conn.close()` in `_get_connection()`.
+- Gemini 3 "thinks" a lot by default: /explain took >30 s and got 504 DEADLINE_EXCEEDED (the SDK sends our timeout to Google). We send thinking_level LOW (GEMINI_THINKING_LEVEL in .env, "off" disables); a model that rejects it is retried without it. Success lines print "[Gemini ok] model=... in Xs".
