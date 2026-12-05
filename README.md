@@ -41,19 +41,21 @@ The full report is written to `eval_report.md` and `eval_report.json` on each ru
 
 ```mermaid
 flowchart LR
-    S([Student]) --> FE[Mentora web app<br/>Next.js]
-    T([Teacher]) --> FE
-    FE -->|REST JSON| API[FastAPI backend<br/>main.py]
-    API --> DB[(SQLite<br/>progress.db)]
-    API -->|/hint, /explain only| TU[tutor.py]
-    TU --> C{Hint cache}
-    C -->|hit| API
-    C -->|miss| G[Gemini 3.5 Flash<br/>structured JSON]
-    G -->|busy or slow| B[Backup models<br/>3.6 Flash → 3.5 Flash-Lite → 3.1 Flash-Lite]
-    G --> LG[Leak guard<br/>regenerate → redact]
+    S(["Student"]) --> FE["Mentora web app (Next.js)"]
+    T(["Teacher"]) --> FE
+    FE -- "REST JSON" --> API["FastAPI backend (main.py)"]
+    API --> DB[("SQLite (progress.db)")]
+    API -- "hint and explain only" --> TU["AI tutor (tutor.py)"]
+    TU --> C{"Hint cache"}
+    C -- "hit" --> API
+    C -- "miss" --> G["Gemini 3.5 Flash"]
+    G -- "busy or slow" --> B["Backup models"]
+    G --> LG["Leak guard"]
     B --> LG
     LG --> API
 ```
+
+Backup models, in order: `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`. The leak guard asks the AI again if a hint contains the answer, then redacts it if it still does.
 
 **A learning session:**
 
