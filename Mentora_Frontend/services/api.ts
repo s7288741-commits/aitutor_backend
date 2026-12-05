@@ -57,8 +57,11 @@ async function request<T>(path: string, init?: RequestInit, timeoutMs = 30000): 
   }
 }
 
-const post = <T>(path: string, body: unknown) =>
-  request<T>(path, { method: "POST", body: JSON.stringify(body) });
+/** /hint and /explain call Gemini; the backend may try up to 4 models (20 s each = 80 s max). */
+const AI_TIMEOUT_MS = 90000;
+
+const post = <T>(path: string, body: unknown, timeoutMs?: number) =>
+  request<T>(path, { method: "POST", body: JSON.stringify(body) }, timeoutMs);
 
 /* ---------- normalisers: tolerate small shape differences ---------- */
 
@@ -216,7 +219,7 @@ export const api = {
   },
 
   async getHints(body: HintBody): Promise<HintResponse> {
-    return normHint(IS_MOCK ? await mockApi.hint(body) : await post("/hint", body));
+    return normHint(IS_MOCK ? await mockApi.hint(body) : await post("/hint", body, AI_TIMEOUT_MS));
   },
 
   async trackHintLevel(body: HintLevelBody): Promise<void> {
@@ -225,7 +228,7 @@ export const api = {
   },
 
   async explain(body: ExplainBody): Promise<ExplainResponse> {
-    return normExplain(IS_MOCK ? await mockApi.explain(body) : await post("/explain", body));
+    return normExplain(IS_MOCK ? await mockApi.explain(body) : await post("/explain", body, AI_TIMEOUT_MS));
   },
 
   async getProgress(studentId: string): Promise<Progress> {
