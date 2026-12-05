@@ -396,7 +396,7 @@ def _create_genai_client(api_key: str):
     return genai.Client(
         api_key=api_key,
         http_options=types.HttpOptions(
-            timeout=30000,
+            timeout=20000,  # per model; 4 models max = 80 s, under the frontend's 90 s
             retry_options=types.HttpRetryOptions(attempts=1),
         ),
     )

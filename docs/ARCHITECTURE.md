@@ -20,7 +20,7 @@ input → gibberish check ──yes──► gibberish response (no AI call)
      hint_cache hit? ──yes──► cached result (cached: true, no AI call)
           │no
           ▼
-     Gemini (GEMINI_MODEL, structured JSON, 30 s timeout, 1 attempt)
+     Gemini (GEMINI_MODEL, structured JSON, 20 s timeout per model, 1 attempt; frontend waits 90 s)
           │ 503/504/429/timeout → backups: 3.6-flash → 3.5-flash-lite → 3.1-flash-lite
           │ all fail → safe fallback message (status: fallback)
           ▼

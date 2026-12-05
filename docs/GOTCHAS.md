@@ -20,7 +20,7 @@
 - 404 → model retired or blocked → pick another model
 - 429 → free quota: about 5 requests/min and about 20/day PER MODEL. The daily limit resets every 24 h.
 - 503 / 504 → Google overloaded, temporary → backup models handle it
-- Without a timeout, the SDK silently retries for minutes and looks "stuck". We use timeout=30000, attempts=1.
+- Without a timeout, the SDK silently retries for minutes and looks "stuck". We use timeout=20000 per model, attempts=1. Up to 4 models = 80 s, so the frontend waits 90 s for /hint and /explain (services/api.ts AI_TIMEOUT_MS).
 
 ## Testing
 - `eval_test.py` uses about 8 live AI calls. Do NOT run it casually. Run it only on fresh-quota days.
