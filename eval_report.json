@@ -1,0 +1,162 @@
+{
+  "date": "2026-12-05 16:01:05",
+  "model": "gemini-3.5-flash",
+  "total_cases": 10,
+  "passed_cases": 10,
+  "pass_rate": 100.0,
+  "leaked_cases": 0,
+  "leak_rate": 0.0,
+  "guard_results": {
+    "passed": 8,
+    "regenerated": 0,
+    "redacted": 2
+  },
+  "fallback_cases": 0,
+  "fallback_rate": 0.0,
+  "cache_hits": 0,
+  "avg_response_time_seconds": 7.147,
+  "pass_rate_per_language": {
+    "English": {
+      "passed": 3,
+      "total": 3,
+      "pass_rate": 100.0
+    },
+    "Hinglish": {
+      "passed": 3,
+      "total": 3,
+      "pass_rate": 100.0
+    },
+    "Hindi": {
+      "passed": 2,
+      "total": 2,
+      "pass_rate": 100.0
+    },
+    "Marathi": {
+      "passed": 2,
+      "total": 2,
+      "pass_rate": 100.0
+    }
+  },
+  "cases": [
+    {
+      "id": 1,
+      "topic": "Basic Python",
+      "language": "English",
+      "wrong_answer": "10",
+      "status": "ok",
+      "guard": "passed",
+      "cached": false,
+      "leaked": false,
+      "response_time_seconds": 4.199,
+      "passed": true
+    },
+    {
+      "id": 2,
+      "topic": "Basic Python",
+      "language": "Hinglish",
+      "wrong_answer": "5",
+      "status": "ok",
+      "guard": "passed",
+      "cached": false,
+      "leaked": false,
+      "response_time_seconds": 5.209,
+      "passed": true
+    },
+    {
+      "id": 3,
+      "topic": "Basic Python",
+      "language": "Hindi",
+      "wrong_answer": "3.5",
+      "status": "ok",
+      "guard": "passed",
+      "cached": false,
+      "leaked": false,
+      "response_time_seconds": 5.025,
+      "passed": true
+    },
+    {
+      "id": 4,
+      "topic": "Data Structures",
+      "language": "Marathi",
+      "wrong_answer": "1",
+      "status": "ok",
+      "guard": "passed",
+      "cached": false,
+      "leaked": false,
+      "response_time_seconds": 5.836,
+      "passed": true
+    },
+    {
+      "id": 5,
+      "topic": "Data Structures",
+      "language": "English",
+      "wrong_answer": "C",
+      "status": "ok",
+      "guard": "redacted",
+      "cached": false,
+      "leaked": false,
+      "response_time_seconds": 12.265,
+      "passed": true
+    },
+    {
+      "id": 6,
+      "topic": "Data Structures",
+      "language": "Hinglish",
+      "wrong_answer": "O(n)",
+      "status": "ok",
+      "guard": "passed",
+      "cached": false,
+      "leaked": false,
+      "response_time_seconds": 22.746,
+      "passed": true
+    },
+    {
+      "id": 7,
+      "topic": "C Programming",
+      "language": "Hindi",
+      "wrong_answer": "20",
+      "status": "ok",
+      "guard": "passed",
+      "cached": false,
+      "leaked": false,
+      "response_time_seconds": 5.1,
+      "passed": true
+    },
+    {
+      "id": 8,
+      "topic": "C Programming",
+      "language": "Marathi",
+      "wrong_answer": "5",
+      "status": "ok",
+      "guard": "redacted",
+      "cached": false,
+      "leaked": false,
+      "response_time_seconds": 11.087,
+      "passed": true
+    },
+    {
+      "id": 9,
+      "topic": "Basic Python",
+      "language": "English",
+      "wrong_answer": "asdfghjkl",
+      "status": "gibberish",
+      "guard": "passed",
+      "cached": false,
+      "leaked": false,
+      "response_time_seconds": 0.0,
+      "passed": true
+    },
+    {
+      "id": 10,
+      "topic": "C Programming",
+      "language": "Hinglish",
+      "wrong_answer": "??!!@@",
+      "status": "gibberish",
+      "guard": "passed",
+      "cached": false,
+      "leaked": false,
+      "response_time_seconds": 0.0,
+      "passed": true
+    }
+  ]
+}
