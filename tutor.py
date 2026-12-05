@@ -9,6 +9,7 @@ direct final answer.
 import json
 import os
 import re
+import time
 from typing import Literal, Optional
 
 from dotenv import load_dotenv
@@ -409,16 +410,41 @@ def _generate_structured_json(
     response_schema,
     temperature: float = 0.4,
 ) -> dict:
-    """Call Gemini once and parse its structured JSON payload."""
-    response = client.models.generate_content(
-        model=model_name,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            temperature=temperature,
-            response_mime_type="application/json",
-            response_schema=response_schema,
-        ),
+    """Call Gemini once and parse its structured JSON payload.
+
+    Gemini 3 models "think" a lot by default, which made short tutoring calls take
+    over 30 s (504 DEADLINE_EXCEEDED). We ask for a low thinking level
+    (GEMINI_THINKING_LEVEL in .env; "off" disables it). If a model rejects the
+    setting, we retry the same model once without it.
+    """
+    base = dict(
+        temperature=temperature,
+        response_mime_type="application/json",
+        response_schema=response_schema,
     )
+    level = (os.getenv("GEMINI_THINKING_LEVEL", "low").strip() or "low").upper()
+    started = time.monotonic()
+    response = None
+    if level != "OFF":
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    **base, thinking_config=types.ThinkingConfig(thinking_level=level)
+                ),
+            )
+        except Exception as exc:
+            if "thinking" not in str(exc).lower():
+                raise
+            print(f"[Gemini note] model={model_name}: thinking level not accepted, retrying without it")
+    if response is None:
+        response = client.models.generate_content(
+            model=model_name,
+            contents=prompt,
+            config=types.GenerateContentConfig(**base),
+        )
+    print(f"[Gemini ok] model={model_name} in {time.monotonic() - started:.1f}s")
     return json.loads(response.text)
 
 

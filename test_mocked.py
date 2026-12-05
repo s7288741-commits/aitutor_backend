@@ -736,6 +736,39 @@ class TutorFeaturesMockedTests(unittest.TestCase):
         self.assertIn("Cache Hits", md_text)
         self.assertIn("Pass Rate by Language", md_text)
 
+    def test_gemini_calls_ask_for_low_thinking(self):
+        FakeClient, calls = _make_mock_client([_fake_response({"ok": 1})])
+        with patch.dict(os.environ, {"GEMINI_THINKING_LEVEL": ""}, clear=False):
+            data = tutor._generate_structured_json(FakeClient(), "m1", "p", dict)
+        self.assertEqual(data, {"ok": 1})
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(
+            str(calls[0]["config"].thinking_config.thinking_level).upper().split(".")[-1],
+            "LOW",
+        )
+
+    def test_gemini_retries_without_thinking_when_model_rejects_it(self):
+        FakeClient, calls = _make_mock_client(
+            [ValueError("400 INVALID_ARGUMENT: thinking_level is not supported"), _fake_response({"ok": 2})]
+        )
+        with contextlib.redirect_stdout(io.StringIO()):
+            data = tutor._generate_structured_json(FakeClient(), "m1", "p", dict)
+        self.assertEqual(data, {"ok": 2})
+        self.assertEqual(len(calls), 2)
+        self.assertIsNone(calls[1]["config"].thinking_config)
+
+        # Other errors (e.g. 504) are not retried here; the backup-model loop handles them.
+        FakeClient, calls = _make_mock_client([ValueError("504 DEADLINE_EXCEEDED")])
+        with self.assertRaises(ValueError):
+            tutor._generate_structured_json(FakeClient(), "m1", "p", dict)
+        self.assertEqual(len(calls), 1)
+
+        # GEMINI_THINKING_LEVEL=off sends no thinking setting at all.
+        FakeClient, calls = _make_mock_client([_fake_response({"ok": 3})])
+        with patch.dict(os.environ, {"GEMINI_THINKING_LEVEL": "off"}, clear=False):
+            tutor._generate_structured_json(FakeClient(), "m1", "p", dict)
+        self.assertIsNone(calls[0]["config"].thinking_config)
+
     def test_database_closes_connections_without_resource_warnings(self):
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always", ResourceWarning)
