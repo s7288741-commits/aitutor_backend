@@ -456,9 +456,8 @@ class TutorFeaturesMockedTests(unittest.TestCase):
 
             prog = self.client.get("/progress/stu_fb").json()
             self.assertEqual(prog["total_hints_used"], 1)
-            self.assertEqual(
-                prog["understanding"], {"Data Structures": "not_yet"}
-            )
+            # AI unreachable (fallback) → nothing was judged, so no verdict is saved.
+            self.assertEqual(prog["understanding"], {})
 
     def test_database_migrates_legacy_progress_table_for_understanding(self):
         legacy_db = Path(self.tmpdir.name) / "legacy.db"
